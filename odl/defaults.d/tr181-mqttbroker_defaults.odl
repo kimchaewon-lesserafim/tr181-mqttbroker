@@ -1,0 +1,23 @@
+#include "global_ip_interfaces.odl";
+
+%populate {
+    object MQTTBroker.Broker {
+        instance add (0, "secure") {
+            parameter Name = "secure";
+            parameter AuthPlugin = "/lib/libmosquitto-authplugin-sahpairing.so";
+            parameter Interface = "${ip_intf_lan}";
+            parameter Port = 8883;
+            parameter SocketDomain = "ipv4";
+            parameter Enable = true;
+            parameter '${prefix_}BrokerID' = 1;
+        }
+        instance add (0, "local") {
+            parameter Name = "local";
+            parameter Interface = "${ip_intf_lo}";
+            parameter Port = 1883;
+            parameter SocketDomain = "ipv4";
+            parameter Enable = true;
+            parameter '${prefix_}BrokerID' = 1;
+        }
+    }
+}

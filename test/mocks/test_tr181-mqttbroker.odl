@@ -1,0 +1,15 @@
+%config {
+    include-dirs = [
+        "../../odl/",
+        "."
+    ];
+
+    prefix_ = "";
+
+    defaults_file = "test_tr181-mqttbroker_defaults.odl";
+
+}
+
+#include "mod_sahtrace.odl";
+
+include "../../odl/tr181-mqttbroker_definition.odl";

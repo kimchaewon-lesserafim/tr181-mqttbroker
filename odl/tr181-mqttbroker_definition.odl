@@ -1,0 +1,320 @@
+%define {
+    /**
+    * MQTTBroker Contains a list of configured MQTT brokers.
+    * @version V1.0
+    */
+    %persistent object MQTTBroker {
+        /**
+        * @brief
+        * Create and/or configure a broker.
+        * If the 'id' exists, then the server is reconfigured.
+        * Otherwise a new server is created and configured.
+        * @param alias The broker identification.
+        * @param broker The broker configuration
+        * @return uint32_t 0 if the broker is added.
+        * @Version V1.0
+        */
+        %protected bool addBroker(%in %mandatory string alias, %in %mandatory variant broker);
+
+        /**
+        * @brief
+        * Delete a broker.
+        * @param alias The broker identification.
+        * @return uint32_t 0 if the broker is added.
+        * @Version V1.0
+        */
+        %protected bool deleteBroker(%in %mandatory string alias);
+
+        /**
+        * @brief
+        * Get broker configuration.
+        * @param alias The broker identification.
+        * @return broker variant containing the broker configuration.
+        * @Version V1.0
+        */
+        %protected variant getBroker(%in %mandatory string alias);
+
+        /**
+        * @brief
+        * Set the 'Enable' parameter of a certain broker.
+        * @param alias The broker identification.
+        * @param enable The value to set the 'Enable' parameter.
+        * @return uint32_t 0 if the enable parameter is set.
+        * @Version V1.0
+        */
+        %protected bool setEnable(%in %mandatory string alias, %in %mandatory bool enable = false);
+
+        /**
+        * If set to true, the log will include entries when clients connect and disconnect.
+        * @Version V1.0
+        */
+        %persistent %protected bool ConnectionMessages = true;
+
+        /**
+        * Mosquitto setting to send log messages to a particular destination. 
+        * Possible destinations are: stdout, stderr, syslog, topic, file, dlt
+        * @Version V1.0
+        */
+        %persistent %protected string LogDest {
+            on action validate call check_enum ["none", "stdout", "stderr", "syslog", "topic", "file", "dlt"];
+            default "none";
+        }
+
+        /**
+        * Mosquitto types of messages to log.  
+        * Possible options are: "none", "debug", "error", "warning", "notice", "information", "subscribe", "unsubscribe", "websockets" and "all".
+        * @Version V1.0
+        */
+        %persistent %protected string LogType {
+            on action validate call check_enum ["none", "debug", "error", "warning", "notice", "information", "subscribe", "unsubscribe", "websockets", "all"];
+            default "none";
+        }
+
+        /**
+        * Set linux user that will run mosquitto processes.
+        * @version V1.0
+        */
+        %persistent %protected string RunAsUser {
+            on action validate call check_is_object_ref { "'Device.Users.'" = "Users." };
+        }
+
+        %persistent object Broker[] {
+            counted with BrokerNumberOfEntries;
+            on action destroy call mqtt_broker_cleanup;
+
+            /**
+            * A non-volatile unique key used to reference this instance.
+            * @version V1.0
+            */
+            %persistent %unique %key string Alias {
+                userflags %upc;
+            }
+
+            /**
+            * The textual name of the MQTT broker
+            * @version V1.0
+            */
+            %persistent string Name {
+                userflags %upc;
+                on action validate call check_maximum_length 64;
+            }
+
+            /**
+            * The pid of the broker related process
+            * @version V1.0
+            */
+            %protected %read-only uint32 PID;
+
+            /**
+            * Identifier of which mosquitto broker this instance will be added as a Listener.
+            * If empty, it will be the single listener of a new broker.
+            * @version V1.0
+            */
+            %protected %persistent uint32 '${prefix_}BrokerID' {
+                userflags %upc;
+                default 0;
+            }
+
+            /**
+            * The path of the broker related config file
+            * @version V1.0
+            */
+            %protected %read-only string ConfFile;
+
+            /**
+            * Specify an external module to use for authentication and access control.
+            * @version V1.0
+            */
+            %persistent %protected string AuthPlugin;
+
+            /**
+            * Allows to enable or disable the MQTT broker.
+            * @version V1.0
+            */
+            %persistent bool Enable = false;
+
+            /**
+            * Indicates the status of the MQTT broker.
+            * @version V1.0
+            */
+            %read-only string Status {
+                default "Disabled";
+                on action validate call check_enum 
+                    ["Disabled", "Enabled",
+                    "Error_Misconfigured", "Error"];
+            }
+
+            /**
+            * Port used by the MQTT Broker.
+            * @version V1.0
+            */
+            %persistent uint32 Port {
+                userflags %upc;
+                default 1883;
+            }
+
+            /**
+            * Indicates the Interface.
+            * If an empty string is specified, the CPE MUST bind the MQTT broker to all available interface
+            * @version V1.0
+            */
+            %persistent string Interface {
+                userflags %upc;
+                default "";
+            }
+
+            /**
+            * Indicates the Interface.
+            * IP Protocol Version
+            * Available options are "ipv4", "ipv6" and "both".
+            * @version V1.0
+            */
+            %persistent %protected string SocketDomain {
+                userflags %upc;
+                default "ipv4";
+                on action validate call check_enum 
+                    ["ipv4", "ipv6", "both"];
+            }
+
+            /**
+            * List of users allowed authenticate the MQTT clients, which connect to the MQTT broker.
+            * @version V1.0
+            */
+            %persistent object '${prefix_}User'[] {
+                counted with '${prefix_}UserNumberOfEntries';
+
+                /**
+                * A non-volatile unique key used to reference this instance.
+                * @version V1.0
+                */
+                %persistent %unique %key string Alias {
+                    userflags %upc;
+                }
+
+                /**
+                * User name used to authenticate the MQTT clients, which connect to the MQTT broker.
+                * If this parameter is an empty string no authentication is used.
+                * @version V1.0
+                */
+                %persistent string Username {
+                    userflags %upc;
+                    on action validate call check_maximum_length 64;
+                }
+
+                /**
+                * Password used used to authenticate the MQTT clients, which connect to the MQTT broker.
+                * @version V1.0
+                */
+                %persistent string Password {
+                    userflags %upc;
+                    on action validate call check_maximum_length 256;
+                    on action read call hide_value;
+                }
+            }
+
+            /**
+            * User name used to authenticate the MQTT clients, which connect to the MQTT broker.
+            * Not Implemented
+            * @version V1.0
+            */
+            %persistent string Username;
+
+            /**
+            * Password used used to authenticate the MQTT clients, which connect to the MQTT broker.
+            * Not Implemented
+            * @version V1.0
+            */
+            %persistent string Password;
+
+            /**
+            * RequireCertificate forces the client to provide a valid certificate otherwise the network connection will not proceed.
+            * @Version V1.0
+            */
+            %persistent %protected bool RequireCertificate;
+
+            
+            /**
+            * Use the CN value from the client certificate as a username.
+            * @version V9.0
+            */
+            %persistent %protected bool UseIdentityAsUsername;
+
+
+            /**
+            * At least one of CAFile or CAPath must be provided to allow SSL support.
+            * Define the path to a file containing the PEM encoded CA certificates that are trusted.
+            * @Version V1.0
+            */
+            %persistent %protected string CAFile;
+
+            /**
+            * At least one of CAFile or CAPath must be provided to allow SSL support.
+            * Define a directory that contains PEM encoded CA certificates that are trusted.
+            * @Version V1.0
+            */
+            %persistent %protected string CAPath;
+
+            /**
+            * Path to the PEM encoded server certificate.
+            * @Version V1.0
+            */
+            %persistent %protected string CertFile;
+
+            /**
+            * The list of allowed ciphers, each separated with a colon.
+            * If empty, defaults to system ciphers (see DEFAULT_CIPHER_SUITE_LIST).
+            * @Version V1.0
+            */
+            %persistent %protected string Ciphers;
+
+            /**
+            * If you have RequireCertificate set to true, you can create a certificate revocation list file to revoke access to particular client certificates.
+            * @Version V1.0
+            */
+            %persistent %protected string CrlFile;
+
+            /**
+            * Path to the PEM encoded keyfile.
+            * @Version V1.0
+            */
+            %persistent %protected string KeyFile;
+
+            /**
+            * Use TLS Engine to handle the certificates
+            * @Version V1.0
+            */
+            %persistent %protected bool TlsEngine;
+        }
+    }    
+}
+
+%populate {
+    on event "app:start" call mqtt_broker_start;
+
+    on event "dm:object-changed" call mqtt_broker_toggled
+    filter 'path matches "^MQTTBroker\.Broker\..*\.$" &&
+            contains("parameters.Enable")';
+
+    on event "dm:object-changed" call mqtt_broker_user_changed
+    filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\..*\.$"';
+
+    on event "dm:instance-added" call mqtt_broker_auth_changed
+    filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\.$"';
+
+    on event "dm:instance-removed" call mqtt_broker_auth_changed
+    filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\.$"';
+
+    on event "dm:object-changed" call mqtt_broker_updated
+    filter 'path matches "^MQTTBroker\.Broker\..*\.$" &&
+            !contains("parameters.Enable") &&
+            !contains("parameters.PID") &&
+            !contains("parameters.ConfFile") &&
+            !contains("parameters.Status")';
+
+    on event "dm:instance-added" call mqtt_broker_added
+    filter 'path == "MQTT.Broker." &&
+            parameters.Enable == true';
+
+    on event "dm:instance-removed" call mqtt_broker_removed
+    filter 'path == "MQTT.Broker."';
+}

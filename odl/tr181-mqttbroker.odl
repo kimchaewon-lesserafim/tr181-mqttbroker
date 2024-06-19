@@ -1,0 +1,49 @@
+#include "mod_sahtrace.odl";
+#include "global_amxb_timeouts.odl";
+
+%config {
+    // Application name
+    name = "tr181-mqttbroker";
+    prefix_ = "X_PRPL-COM_";
+    storage-type = "odl";
+    storage-path = "${rw_data_path}/${name}";
+    odl = {
+        load-dm-events = false,
+        dm-load = true,
+        dm-save = true,
+        dm-save-on-changed = true,
+        dm-save-delay = 1000,
+        dm-defaults = "defaults.d/",
+        directory = "${storage-path}/odl"
+    };
+
+    modules = {
+        mod-firewall = "/usr/lib/amx/modules/mod-fw-amx.so"
+    };
+
+    // Other options
+    sahtrace = {
+        type = "syslog",
+        level = "${default_log_level}"
+    };
+    trace-zones = {"mqttbroker" = "${default_trace_zone_level}", "imtp" = "${default_trace_zone_level}"};
+
+	pcm_svc_config = {
+       	"Objects" = "MQTTBroker",
+        "BackupFiles" = "tr181-mqttbroker"
+    };
+
+}
+
+import "${name}.so" as "${name}";
+import "mod-dmext.so" as "dmext";
+
+include "${name}_definition.odl";
+
+requires "Firewall.";
+
+%define {
+    entry-point tr181-mqttbroker.mqttbroker_main;
+}
+
+#include "mod_pcm_svc.odl";

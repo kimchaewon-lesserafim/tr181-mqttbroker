@@ -1,0 +1,9 @@
+Source: tr181-mqttbroker
+Section: devel
+Priority: optional
+Maintainer: Francisco Ferreira <francisco.ferreira_ext@softathome.com>
+
+Package: tr181-mqttbroker
+Architecture: amd64
+Depends: ${shlibs:Depends}, sah-lib-sahtrace-dev, mod-amxb-usp, amxrt
+Description: TR-181 compatible MQTT broker
