@@ -1,3 +1,9 @@
+tr181-mqttbroker (0.0.27) unstable; urgency=medium
+
+  * make availble on gitlab.com
+
+ -- SAH bot <sahbot@softathome.com>  Wed, 19 Jun 2024 12:51:43 +0000
+
 tr181-mqttbroker (0.0.26) unstable; urgency=medium
 
   * [TR181-MQTTBroker] - Fix logs from mosquitto
