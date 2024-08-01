@@ -335,6 +335,25 @@ void _mqtt_broker_auth_changed(UNUSED const char* const sig_name,
     free(password);
 }
 
+void _mqtt_broker_acl_changed(UNUSED const char* const sig_name,
+                              const amxc_var_t* const data,
+                              UNUSED void* const priv) {
+    amxd_dm_t* dm = mqttbroker_get_dm();
+    amxd_object_t* object = amxd_dm_signal_get_object(dm, data);
+    amxd_object_t* parent_obj = amxd_object_get_parent(amxd_object_get_parent(amxd_object_get_parent(amxd_object_get_parent(object))));
+    bool enable = amxd_object_get_value(bool, parent_obj, "Enable", NULL);
+    char* topic = amxd_object_get_value(cstring_t, object, "Topic", NULL);
+    char* access = amxd_object_get_value(cstring_t, object, "AccessRights", NULL);
+
+    if(enable && (!STRING_EMPTY(topic)) && (!STRING_EMPTY(access))) {
+        mqtt_broker_disable(parent_obj);
+        mqtt_broker_update(parent_obj);
+    }
+
+    free(topic);
+    free(access);
+}
+
 amxd_status_t _mqtt_broker_cleanup(amxd_object_t* object,
                                    UNUSED amxd_param_t* param,
                                    amxd_action_t reason,

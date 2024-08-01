@@ -1,3 +1,9 @@
+tr181-mqttbroker (0.0.30) unstable; urgency=medium
+
+  * MQTT broker lacked topic level authorization controls
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 01 Aug 2024 10:01:13 +0000
+
 tr181-mqttbroker (0.0.29) unstable; urgency=medium
 
   * Better shutdown script

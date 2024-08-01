@@ -86,6 +86,7 @@ int test_mqttbroker_setup(UNUSED void** state) {
     amxo_resolver_ftab_add(&parser, "mqtt_broker_removed", AMXO_FUNC(_mqtt_broker_removed));
     amxo_resolver_ftab_add(&parser, "mqtt_broker_cleanup", AMXO_FUNC(_mqtt_broker_cleanup));
     amxo_resolver_ftab_add(&parser, "mqtt_broker_auth_changed", AMXO_FUNC(_mqtt_broker_auth_changed));
+    amxo_resolver_ftab_add(&parser, "mqtt_broker_acl_changed", AMXO_FUNC(_mqtt_broker_acl_changed));
     amxo_resolver_ftab_add(&parser, "mqtt_broker_user_changed", AMXO_FUNC(_mqtt_broker_user_changed));
     amxo_resolver_ftab_add(&parser, "addBroker", AMXO_FUNC(_addBroker));
     amxo_resolver_ftab_add(&parser, "deleteBroker", AMXO_FUNC(_deleteBroker));

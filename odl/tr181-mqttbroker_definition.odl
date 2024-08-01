@@ -210,6 +210,43 @@
                     on action validate call check_maximum_length 256;
                     on action read call hide_value;
                 }
+
+                /**
+                * List of topics access configuration
+                * @version V1.0
+                */
+                %persistent object ACL[] {
+                    counted with ACLNumberOfEntries;
+                    
+                    /**
+                    * A non-volatile unique key used to reference this instance.
+                    * @version V1.0
+                    */
+                    %persistent %unique %key string Alias {
+                        userflags %upc;
+                        on action validate call check_maximum_length 64;
+                    }
+
+                    /**
+                    * MQTT Topic
+                    * @version V1.0
+                    */
+                    %persistent string Topic {
+                        userflags %upc;
+                        on action validate call check_maximum_length 65535;
+                    }
+
+                    /**
+                    * Configure access rights on specific topic
+                    * @version V1.0
+                    */
+                    %persistent string AccessRights {
+                        userflags %upc;
+                        default "read";
+                        on action validate call check_enum
+                            ["read", "write", "readwrite", "deny"];
+                    }
+                }
             }
 
             /**
@@ -303,6 +340,15 @@
 
     on event "dm:instance-removed" call mqtt_broker_auth_changed
     filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\.$"';
+
+    on event "dm:object-changed" call mqtt_broker_acl_changed
+    filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\..*\.ACL\..*\.$"';
+
+    on event "dm:instance-added" call mqtt_broker_acl_changed
+    filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\..*\.ACL\.$"';
+
+    on event "dm:instance-removed" call mqtt_broker_acl_changed
+    filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\..*\.ACL\.$"';
 
     on event "dm:object-changed" call mqtt_broker_updated
     filter 'path matches "^MQTTBroker\.Broker\..*\.$" &&

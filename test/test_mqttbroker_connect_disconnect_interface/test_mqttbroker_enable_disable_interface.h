@@ -67,6 +67,7 @@ void test_broker_disable(void** state);
 void test_can_start_plugin(void** state);
 void test_can_stop_plugin(void** state);
 void test_passwdfile_created(void** state);
+void test_aclfile_created(void** state);
 void test_entry_point_succeeds_when_unhandled_reason_is_provided(void** state);
 
 #endif // __TEST_MQTTBROKER_ENABLE_DISABLE_H__

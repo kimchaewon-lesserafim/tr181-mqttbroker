@@ -65,6 +65,7 @@ int main(void) {
         cmocka_unit_test(test_broker_dm_create),
         cmocka_unit_test(test_when_fw_up_broker_enabled),
         cmocka_unit_test(test_passwdfile_created),
+        cmocka_unit_test(test_aclfile_created),
         cmocka_unit_test(test_broker_disable),
         //cmocka_unit_test(test_when_fw_down_broker_error),  Sometimes amxb_call times out but firewall rule will still be created (comment until issue fixed)
         cmocka_unit_test(test_can_stop_plugin),

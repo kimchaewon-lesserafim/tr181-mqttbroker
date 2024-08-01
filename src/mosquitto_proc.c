@@ -70,6 +70,7 @@
 #define MOSQUITTO_CONF_PATH     MQTT_DIR
 #define MOSQUITTO_CONF_FILE     "mosquitto.conf"
 #define MOSQUITTO_PASSWORD_FILE "mosquitto.pass"
+#define MOSQUITTO_ACL_FILE "mosquitto.acl"
 
 #define PROCESS "process_mqttbroker"
 
@@ -78,6 +79,7 @@
 #endif
 
 #define string_empty(X) ((X == NULL) || (*X == '\0'))
+#define BUFFER_SIZE 1024
 
 amxp_slot_fn_t termination_callback = NULL;
 
@@ -96,14 +98,47 @@ exit:
     return ret;
 }
 
-static bool broker_process_create_empty_password_file(const char* path) {
+static bool broker_process_create_empty_file(const char* path) {
     FILE* fPointer = fopen(path, "w");
     if(fPointer == NULL) {
-        SAH_TRACEZ_ERROR(ME, "Failed to create MQTTBroker password file");
+        SAH_TRACEZ_ERROR(ME, "Failed to create MQTTBroker file: %s", path);
         return false;
     }
     fclose(fPointer);
     return true;
+}
+
+static bool broker_process_deleteConfig(char* path) {
+    bool ret = true;
+    if(access(path, F_OK) != 0) {
+        // File does not exist
+        return true;
+    }
+
+    if(unlink(path) == -1) {
+        SAH_TRACEZ_NOTICE(ME, "Failed to unlink mosquitto file: %s", path);
+        ret = false;
+    }
+    return ret;
+}
+
+static void broker_clean_files(amxd_object_t* object) {
+    char* alias = amxd_object_get_value(cstring_t, object, "Alias", NULL);
+    char* confFile = amxd_object_get_value(cstring_t, object, "ConfFile", NULL);
+    char* passwdPath = broker_process_get_file_path(alias, MOSQUITTO_PASSWORD_FILE);
+    char* aclPath = broker_process_get_file_path(alias, MOSQUITTO_ACL_FILE);
+
+    broker_process_deleteConfig(passwdPath);
+    broker_process_deleteConfig(aclPath);
+    broker_process_deleteConfig(confFile);
+
+    update_param_uint32(object, "PID", 0);
+    update_param_string(object, "ConfFile", "");
+
+    free(alias);
+    free(passwdPath);
+    free(aclPath);
+    free(confFile);
 }
 
 static bool broker_process_create_passwd_file(amxd_object_t* object, const char* path) {
@@ -125,7 +160,7 @@ static bool broker_process_create_passwd_file(amxd_object_t* object, const char*
     int exist = stat(path, &buffer);
 
     if(exist != 0) {
-        broker_process_create_empty_password_file(path);
+        broker_process_create_empty_file(path);
     }
 
     amxd_object_for_each(instance, it, users) {
@@ -156,6 +191,115 @@ err:
         free(password);
     }
     res = true;
+
+exit:
+    return res;
+}
+
+static bool broker_add_to_acl_file(amxd_object_t* userObj, const char* path, const char* user) {
+    FILE* file = NULL;
+    char line[BUFFER_SIZE] = {0};
+    int user_found = 0;
+    bool res = false;
+    cstring_t topic = NULL;
+    cstring_t access = NULL;
+    amxd_object_t* acl = NULL;
+    amxc_string_t user_prefix;
+
+    when_null(userObj, exit);
+    when_null(path, exit);
+    when_null(user, exit);
+
+    acl = amxd_object_get_child(userObj, "ACL");
+
+    file = fopen(path, "a+");
+    if(!file) {
+        SAH_TRACEZ_ERROR(ME, "Error opening file");
+        return res;
+    }
+
+    amxc_string_init(&user_prefix, 0);
+    amxc_string_setf(&user_prefix, "user %s\n", user);
+
+    while(fgets(line, sizeof(line), file)) {
+        if(strcmp(line, amxc_string_get(&user_prefix, 0)) == 0) {
+            user_found = 1;
+            break;
+        }
+    }
+
+    if(!user_found) {
+        fprintf(file, "\nuser %s\n", user);
+    }
+
+    amxd_object_for_each(instance, it, acl) {
+        amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+
+        topic = amxd_object_get_value(cstring_t, instance, "Topic", NULL);
+        access = amxd_object_get_value(cstring_t, instance, "AccessRights", NULL);
+
+        if((string_empty(topic)) || (string_empty(access))) {
+            free(topic);
+            free(access);
+            continue;
+        }
+
+        fprintf(file, "topic %s %s\n", access, topic);
+
+        free(access);
+        free(topic);
+    }
+
+    fclose(file);
+    amxc_string_clean(&user_prefix);
+    res = true;
+exit:
+    return res;
+}
+
+static bool broker_process_manage_acl(amxd_object_t* object, const char* path) {
+    bool res = false;
+    struct stat buffer;
+    amxc_string_t templ_str;
+    cstring_t username = NULL;
+    amxd_object_t* users = NULL;
+    int aclEntriesUser = 0;
+    int aclEntriesTotal = 0;
+
+    when_null(object, exit);
+
+    amxc_string_init(&templ_str, 0);
+    amxc_string_setf(&templ_str, "%sUser", get_vendor_prefix());
+    users = amxd_object_get_child(object, amxc_string_get(&templ_str, 0));
+    amxc_string_clean(&templ_str);
+
+    int exist = stat(path, &buffer);
+
+    if(exist != 0) {
+        broker_process_create_empty_file(path);
+    }
+
+    amxd_object_for_each(instance, it, users) {
+        amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+        username = amxd_object_get_value(cstring_t, instance, "Username", NULL);
+
+        if(string_empty(username)) {
+            free(username);
+            continue;
+        }
+
+        aclEntriesUser += amxd_object_get_value(uint32_t, instance, "ACLNumberOfEntries", NULL);
+        if(aclEntriesUser > 0) {
+            aclEntriesTotal += aclEntriesUser;
+            broker_add_to_acl_file(instance, path, username);
+        }
+
+        free(username);
+    }
+
+    if(aclEntriesTotal > 0) {
+        res = true;
+    }
 
 exit:
     return res;
@@ -210,9 +354,9 @@ static void slot_proc_stop(UNUSED const char* const sig_name,
         brokerPid = amxd_object_get_value(uint32_t, instance, "PID", NULL);
         if(brokerPid == pid) {
             SAH_TRACEZ_WARNING(ME, "AMX Signal recieved : %s => process id = %d (changing broker status to ERROR)", sig_name, pid);
-            update_param_uint32(instance, "PID", 0);
-            close_firewall(instance);
+            broker_clean_files(instance);
             update_param_string(instance, "Status", "Error");
+            close_firewall(instance);
         }
     }
 }
@@ -327,6 +471,7 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
         fprintf(fPointer, "log_type %s\n", logType);
     }
 
+    fprintf(fPointer, "per_listener_settings true\n");
     fprintf(fPointer, "connection_messages %s\n", connectionMessage ? "true" : "false");
     fprintf(fPointer, "\n");
 
@@ -350,6 +495,7 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
         char* crlFile = amxd_object_get_value(cstring_t, instance, "CrlFile", NULL);
         bool idAsUsername = amxd_object_get_value(bool, instance, "UseIdentityAsUsername", NULL);
         char* passwdPath = broker_process_get_file_path(alias, MOSQUITTO_PASSWORD_FILE);
+        char* aclPath = broker_process_get_file_path(alias, MOSQUITTO_ACL_FILE);
         uint32_t usersEntries = 0;
         amxc_string_t templ_str;
 
@@ -377,6 +523,9 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
                 fprintf(fPointer, "password_file %s\n", passwdPath);
                 if(!broker_process_create_passwd_file(instance, passwdPath)) {
                     SAH_TRACEZ_WARNING(ME, "Failed to create password file");
+                }
+                if(broker_process_manage_acl(instance, aclPath)) {
+                    fprintf(fPointer, "acl_file %s\n", aclPath);
                 }
             } else {
                 fprintf(fPointer, "allow_anonymous true\n");
@@ -437,6 +586,7 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
         free(caPath);
         free(crlFile);
         free(passwdPath);
+        free(aclPath);
     }
 
     fclose(fPointer);
@@ -451,20 +601,6 @@ exit:
     free(runAsUser);
 
     SAH_TRACEZ_NOTICE(ME, "MQTTBroker Config File Created");
-    return ret;
-}
-
-static bool broker_process_deleteConfig(amxd_object_t* object) {
-    char* confFile = amxd_object_get_value(cstring_t, object, "ConfFile", NULL);
-    bool ret = true;
-
-    if(unlink(confFile) == -1) {
-        SAH_TRACEZ_NOTICE(ME, "Failed to unlink mosquitto configuration file");
-        ret = false;
-    }
-
-    free(confFile);
-
     return ret;
 }
 
@@ -554,58 +690,51 @@ error:
 bool broker_process_stop(amxd_object_t* object) {
     amxd_object_t* brokers = amxd_dm_findf(mqttbroker_get_dm(), "MQTTBroker.Broker.");
     amxp_subproc_t* process = NULL;
-    uint32_t pid = 0;
     bool ret = true;
     bool found = false;
     int retry = 5;
 
     amxd_object_for_each(instance, it, brokers) {
         amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+        uint32_t pid = 0;
+
         if(is_listener(object, instance)) {
             if(!found) {
                 pid = amxd_object_get_value(uint32_t, instance, "PID", NULL);
                 found = true;
+
+                process = amxp_subproc_find(pid);
+                when_null(process, exit);
+
+                while(retry && amxp_subproc_is_running(process)) {
+                    SAH_TRACEZ_NOTICE(ME, "Stopping Mosquitto process");
+
+                    amxp_subproc_kill(process, SIGKILL);
+                    if(!amxp_subproc_wait(process, 1000)) {
+                    }
+                    retry--;
+                }
+
+                if(amxp_subproc_is_running(process)) {
+                    SAH_TRACEZ_ERROR(ME, "Failed to stop Mosquitto process.");
+                    ret = false;
+                } else {
+                    amxp_slot_disconnect(amxp_subproc_get_sigmngr(process), "stop", termination_callback);
+                    termination_callback = NULL;
+                    amxp_subproc_delete(&process);
+
+                    if(!broker_process_unsetFW(object)) {
+                        SAH_TRACEZ_WARNING(ME, "Failed to unset firewall");
+                    }
+                }
             }
-            amxd_object_set_value(int32_t, instance, "PID", 0);
-            update_param_string(instance, "ConfFile", "");
-            update_param_string(instance, "Status", "Disabled");
-        }
-    }
-
-    if(pid == 0) {
-        goto exit;
-    }
-
-    process = amxp_subproc_find(pid);
-
-    when_null(process, exit);
-
-    while(retry && amxp_subproc_is_running(process)) {
-        SAH_TRACEZ_NOTICE(ME, "Stopping Mosquitto process");
-
-        amxp_subproc_kill(process, SIGKILL);
-        if(!amxp_subproc_wait(process, 1000)) {
-        }
-        retry--;
-    }
-
-    if(amxp_subproc_is_running(process)) {
-        SAH_TRACEZ_ERROR(ME, "Failed to stop Mosquitto process.");
-        ret = false;
-        goto exit;
-    }
-
-    amxp_slot_disconnect(amxp_subproc_get_sigmngr(process), "stop", termination_callback);
-    termination_callback = NULL;
-
-    amxp_subproc_delete(&process);
-
 exit:
-    broker_process_deleteConfig(object);
-    if(!broker_process_unsetFW(object)) {
-        SAH_TRACEZ_WARNING(ME, "Failed to unset firewall");
+            if(ret) {
+                broker_clean_files(instance);
+                update_param_string(instance, "Status", "Disabled");
+            }
+        }
     }
-
     return ret;
 }
 

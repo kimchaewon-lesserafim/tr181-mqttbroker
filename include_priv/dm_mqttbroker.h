@@ -103,6 +103,10 @@ void _mqtt_broker_auth_changed(const char* const sig_name,
                                const amxc_var_t* const data,
                                void* const priv);
 
+void _mqtt_broker_acl_changed(const char* const sig_name,
+                              const amxc_var_t* const data,
+                              void* const priv);
+
 void _mqtt_broker_user_changed(const char* const sig_name,
                                const amxc_var_t* const data,
                                void* const priv);

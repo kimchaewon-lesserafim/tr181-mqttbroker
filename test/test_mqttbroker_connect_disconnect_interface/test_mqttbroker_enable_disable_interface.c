@@ -93,6 +93,7 @@ int test_mqttbroker_setup(UNUSED void** state) {
     amxo_resolver_ftab_add(&parser, "mqtt_broker_removed", AMXO_FUNC(_mqtt_broker_removed));
     amxo_resolver_ftab_add(&parser, "mqtt_broker_cleanup", AMXO_FUNC(_mqtt_broker_cleanup));
     amxo_resolver_ftab_add(&parser, "mqtt_broker_auth_changed", AMXO_FUNC(_mqtt_broker_auth_changed));
+    amxo_resolver_ftab_add(&parser, "mqtt_broker_acl_changed", AMXO_FUNC(_mqtt_broker_acl_changed));
     amxo_resolver_ftab_add(&parser, "mqtt_broker_user_changed", AMXO_FUNC(_mqtt_broker_user_changed));
     amxo_resolver_ftab_add(&parser, "addBroker", AMXO_FUNC(_addBroker));
     amxo_resolver_ftab_add(&parser, "deleteBroker", AMXO_FUNC(_deleteBroker));
@@ -190,7 +191,6 @@ void test_when_fw_up_broker_enabled(UNUSED void** state) {
     amxd_trans_init(&trans);
     amxc_var_init(&params);
 
-    will_return(__wrap_amxm_execute_function, 0);
     will_return(__wrap_amxm_execute_function, 0);
 
     object = amxd_dm_findf(mock_mqttbroker_get_dm(), "MQTTBroker.Broker.1");
@@ -303,6 +303,111 @@ void test_passwdfile_created(UNUSED void** state) {
     file = fopen("/var/mqttbroker/DummyBroker_mosquitto.pass", "r");
     assert_non_null(file);
     fclose(file);
+}
+
+void test_aclfile_created(UNUSED void** state) {
+    amxd_dm_t* dm = mock_mqttbroker_get_dm();
+    amxd_object_t* testACL = NULL;
+    amxd_trans_t transaction;
+    amxc_string_t str;
+    amxc_var_t params;
+    size_t len = 0;
+    ssize_t read = 0;
+    bool foundTopic = false;
+    bool foundUser = false;
+    bool foundEntry = false;
+    char* line = NULL;
+    FILE* file = NULL;
+
+    will_return(__wrap_amxm_execute_function, 0);
+    will_return(__wrap_amxm_execute_function, 0);
+
+    amxd_trans_init(&transaction);
+    amxd_trans_select_pathf(&transaction, "MQTTBroker.Broker.1.User.1.ACL.");
+    amxd_trans_add_inst(&transaction, 0, "test");
+    amxd_trans_set_value(cstring_t, &transaction, "Topic", "testTopic");
+    amxd_trans_set_value(cstring_t, &transaction, "AccessRights", "read");
+    assert_int_equal(amxd_trans_apply(&transaction, dm), 0);
+    amxd_trans_clean(&transaction);
+    handle_events();
+
+    testACL = amxd_dm_findf(dm, "MQTTBroker.Broker.1.User.1.ACL.1.");
+    assert_non_null(testACL);
+    assert_str_attr_equal(testACL, "Topic", "testTopic");
+    assert_str_attr_equal(testACL, "AccessRights", "read");
+
+    amxc_string_init(&str, 0);
+
+    file = fopen("/var/mqttbroker/DummyBroker_mosquitto.acl", "r");
+    assert_non_null(file);
+    while((read = getline(&line, &len, file)) != -1) {
+        if(read > 0) {
+            printf("line:%s\n", line);
+            amxc_string_set(&str, line);
+            if(amxc_string_search(&str, "user testUsernameAgain", 0) != -1) {
+                foundUser = true;
+            }
+            if(amxc_string_search(&str, "topic read testTopic", 0) != -1) {
+                foundTopic = true;
+            }
+
+            amxc_string_reset(&str);
+        }
+    }
+
+    file = fopen("/var/mqttbroker/broker_99_mosquitto.conf", "r");
+    assert_non_null(file);
+    while((read = getline(&line, &len, file)) != -1) {
+        if(read > 0) {
+            printf("line:%s\n", line);
+            amxc_string_set(&str, line);
+            if(amxc_string_search(&str, "acl_file /var/mqttbroker/DummyBroker_mosquitto.acl", 0) != -1) {
+                foundEntry = true;
+                break;
+            }
+            amxc_string_reset(&str);
+        }
+    }
+
+    assert_true(foundUser);
+    assert_true(foundTopic);
+    assert_true(foundEntry);
+
+    will_return(__wrap_amxm_execute_function, 0);
+    will_return(__wrap_amxm_execute_function, 0);
+
+    amxd_trans_init(&transaction);
+    amxd_trans_select_pathf(&transaction, "MQTTBroker.Broker.1.User.1.ACL.1.");
+    amxd_trans_set_value(cstring_t, &transaction, "Topic", "testTopic2");
+    assert_int_equal(amxd_trans_apply(&transaction, dm), 0);
+    amxd_trans_clean(&transaction);
+    handle_events();
+
+    amxc_var_init(&params);
+    assert_int_equal(amxd_object_get_params(amxd_dm_findf(dm, "MQTTBroker.Broker.1."), &params, amxd_dm_access_protected), 0);
+    amxc_var_dump(&params, STDOUT_FILENO);
+
+    assert_str_attr_equal(testACL, "Topic", "testTopic2");
+
+    file = fopen("/var/mqttbroker/DummyBroker_mosquitto.acl", "r");
+    foundTopic = false;
+    assert_non_null(file);
+    while((read = getline(&line, &len, file)) != -1) {
+        if(read > 0) {
+            printf("line:%s\n", line);
+            amxc_string_set(&str, line);
+            if(amxc_string_search(&str, "topic read testTopic2", 0) != -1) {
+                foundTopic = true;
+            }
+
+            amxc_string_reset(&str);
+        }
+    }
+    fclose(file);
+    amxc_string_clean(&str);
+    free(line);
+
+    assert_true(foundTopic);
 }
 
 void test_can_start_plugin(UNUSED void** state) {

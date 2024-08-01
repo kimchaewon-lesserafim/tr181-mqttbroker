@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.0.30 - 2024-08-01(10:01:12 +0000)
+
+### Other
+
+- MQTT broker lacked topic level authorization controls
+
 ## Release v0.0.29 - 2024-07-23(07:53:32 +0000)
 
 ### Fixes
