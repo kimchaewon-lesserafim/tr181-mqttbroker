@@ -75,7 +75,7 @@
         * @version V1.0
         */
         %persistent %protected string RunAsUser {
-            on action validate call check_is_object_ref { "'Device.Users.'" = "Users." };
+            default "Device.Users.User.mosquitto-user.";
         }
 
         %persistent object Broker[] {

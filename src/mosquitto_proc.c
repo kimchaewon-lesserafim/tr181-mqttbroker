@@ -323,10 +323,10 @@ static char* broker_process_query_user(const char* userPath) {
 
     amxc_string_setf(&templ_str, "%s.", userPath);
     amxc_string_replace(&templ_str, "..", ".", UINT32_MAX);
+    amxc_string_replace(&templ_str, "Device.", "", UINT32_MAX);
 
-    if(amxb_get(bus_ctx, amxc_string_get(&templ_str, 0), 0, &res, 5) != AMXB_STATUS_OK) {
-        SAH_TRACEZ_ERROR(ME, "Failed to get user '%s'", userPath);
-        goto exit;
+    if(amxb_get(bus_ctx, amxc_string_get(&templ_str, 0), 0, &res, 10) != AMXB_STATUS_OK) {
+        SAH_TRACEZ_ERROR(ME, "Failed to get user '%s' username", amxc_string_get(&templ_str, 0));
     }
 
     tmp = GETP_CHAR(&res, "0.0.Username");
@@ -431,9 +431,9 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
     amxd_object_t* brokers = amxd_dm_findf(mqttbroker_get_dm(), "MQTTBroker.Broker.");
     char* logDest = amxd_object_get_value(cstring_t, mqttbroker, "LogDest", NULL);
     char* logType = amxd_object_get_value(cstring_t, mqttbroker, "LogType", NULL);
+    char* runAsUserPath = amxd_object_get_value(cstring_t, mqttbroker, "RunAsUser", NULL);
     bool connectionMessage = amxd_object_get_value(bool, object, "ConnectionMessages", NULL);
     char* brokerAlias = amxd_object_get_value(cstring_t, object, "Alias", NULL);
-    char* runAsUserPath = amxd_object_get_value(cstring_t, object, "RunAsUser", NULL);
     char* runAsUser = broker_process_query_user(runAsUserPath);
     uint32_t brokerID = get_BrokerID(object);
     char* confPath = NULL;

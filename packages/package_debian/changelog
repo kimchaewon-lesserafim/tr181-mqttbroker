@@ -1,3 +1,9 @@
+tr181-mqttbroker (0.0.31) unstable; urgency=medium
+
+  * Add new user/group for certificates to allow mosquitto to load them when running as non-root
+
+ -- SAH bot <sahbot@softathome.com>  Fri, 30 Aug 2024 09:47:00 +0000
+
 tr181-mqttbroker (0.0.30) unstable; urgency=medium
 
   * MQTT broker lacked topic level authorization controls
