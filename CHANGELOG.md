@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.0.32 - 2024-09-10(11:51:16 +0000)
+
+### Other
+
+- [TR181-MQTTBroker] Unable to enable ConnectionMessages Logging for Moquitto Broker
+
 ## Release v0.0.31 - 2024-08-30(09:46:59 +0000)
 
 ### Other

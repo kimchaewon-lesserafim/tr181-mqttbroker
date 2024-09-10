@@ -432,7 +432,7 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
     char* logDest = amxd_object_get_value(cstring_t, mqttbroker, "LogDest", NULL);
     char* logType = amxd_object_get_value(cstring_t, mqttbroker, "LogType", NULL);
     char* runAsUserPath = amxd_object_get_value(cstring_t, mqttbroker, "RunAsUser", NULL);
-    bool connectionMessage = amxd_object_get_value(bool, object, "ConnectionMessages", NULL);
+    bool connectionMessage = amxd_object_get_value(bool, mqttbroker, "ConnectionMessages", NULL);
     char* brokerAlias = amxd_object_get_value(cstring_t, object, "Alias", NULL);
     char* runAsUser = broker_process_query_user(runAsUserPath);
     uint32_t brokerID = get_BrokerID(object);
@@ -471,8 +471,9 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
         fprintf(fPointer, "log_type %s\n", logType);
     }
 
-    fprintf(fPointer, "per_listener_settings true\n");
     fprintf(fPointer, "connection_messages %s\n", connectionMessage ? "true" : "false");
+
+    fprintf(fPointer, "per_listener_settings true\n");
     fprintf(fPointer, "\n");
 
     amxd_object_for_each(instance, it, brokers) {
