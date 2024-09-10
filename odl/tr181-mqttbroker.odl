@@ -39,6 +39,7 @@ import "${name}.so" as "${name}";
 import "mod-dmext.so" as "dmext";
 
 include "${name}_definition.odl";
+#include "${name}_caps.odl";
 
 requires "Firewall.";
 

@@ -71,7 +71,7 @@
         }
 
         /**
-        * Set linux user that will run mosquitto processes.
+        * User to which mosquitto will change if run as root. If run as a non-root user, this setting has no effect.
         * @version V1.0
         */
         %persistent %protected string RunAsUser {

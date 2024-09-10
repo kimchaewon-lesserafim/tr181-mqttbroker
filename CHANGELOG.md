@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.0.33 - 2024-09-10(15:19:47 +0000)
+
+### Other
+
+- Add new user/group for certificates to allow mosquitto to load them when running as non-root
+
 ## Release v0.0.32 - 2024-09-10(11:51:16 +0000)
 
 ### Other
