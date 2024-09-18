@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.0.34 - 2024-09-18(09:41:16 +0000)
+
+### Other
+
+- [mosquitto] - Enable error logs by default
+
 ## Release v0.0.33 - 2024-09-10(15:19:47 +0000)
 
 ### Other

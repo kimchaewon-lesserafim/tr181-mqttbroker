@@ -57,7 +57,7 @@
         */
         %persistent %protected string LogDest {
             on action validate call check_enum ["none", "stdout", "stderr", "syslog", "topic", "file", "dlt"];
-            default "none";
+            default "syslog";
         }
 
         /**
@@ -67,7 +67,7 @@
         */
         %persistent %protected string LogType {
             on action validate call check_enum ["none", "debug", "error", "warning", "notice", "information", "subscribe", "unsubscribe", "websockets", "all"];
-            default "none";
+            default "error";
         }
 
         /**
