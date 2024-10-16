@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.0.35 - 2024-10-16(15:47:16 +0000)
+
+### Other
+
+- [tr181-mqttbroker][prplOS] MQTT broker fails to enable a disabled broker
+
 ## Release v0.0.34 - 2024-09-18(09:41:16 +0000)
 
 ### Other

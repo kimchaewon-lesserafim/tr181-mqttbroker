@@ -84,12 +84,18 @@ bool is_listener(amxd_object_t* object, amxd_object_t* instance) {
     uint32_t instanceBrokerID = 0;
     brokerID = get_BrokerID(object);
     instanceBrokerID = get_BrokerID(instance);
+    char* alias = amxd_object_get_value(cstring_t, object, "Alias", NULL);
+    char* alias_instance = amxd_object_get_value(cstring_t, object, "Alias", NULL);
+    bool ret = false;
 
     if((brokerID == instanceBrokerID)) {
-        return true;
+        SAH_TRACEZ_INFO(ME, "%s and %s found to be instances of the same broker.", alias_instance, alias);
+        ret = true;
     }
 
-    return false;
+    free(alias);
+    free(alias_instance);
+    return ret;
 }
 
 void update_param_string(amxd_object_t* object, const char* param, const char* value) {
@@ -160,8 +166,9 @@ exit:
 void mqtt_broker_disable(amxd_object_t* object) {
     char* status = NULL;
     amxd_object_t* brokers = amxd_dm_findf(mqttbroker_get_dm(), "MQTTBroker.Broker.");
+    char* alias = amxd_object_get_value(cstring_t, object, "Alias", NULL);
 
-    SAH_TRACEZ_INFO(ME, "Execute broker disable");
+    SAH_TRACEZ_INFO(ME, "Disable instance %s", alias);
 
     when_null(object, exit);
     when_null(brokers, exit);
@@ -181,15 +188,14 @@ exit:
     }
 
     free(status);
+    free(alias);
     return;
 }
 
 void mqtt_broker_intf_down(amxd_object_t* object) {
     char* status = NULL;
-
-    when_null(object, exit);
-
     status = amxd_object_get_value(cstring_t, object, "Status", NULL);
+    when_null(object, exit);
     when_null(status, exit);
 
     if(strcmp(status, "Disabled") == 0) {

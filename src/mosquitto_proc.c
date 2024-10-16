@@ -692,7 +692,6 @@ bool broker_process_stop(amxd_object_t* object) {
     amxd_object_t* brokers = amxd_dm_findf(mqttbroker_get_dm(), "MQTTBroker.Broker.");
     amxp_subproc_t* process = NULL;
     bool ret = true;
-    bool found = false;
     int retry = 5;
 
     amxd_object_for_each(instance, it, brokers) {
@@ -700,33 +699,33 @@ bool broker_process_stop(amxd_object_t* object) {
         uint32_t pid = 0;
 
         if(is_listener(object, instance)) {
-            if(!found) {
-                pid = amxd_object_get_value(uint32_t, instance, "PID", NULL);
-                found = true;
+            pid = amxd_object_get_value(uint32_t, instance, "PID", NULL);
+            if(pid == 0) {
+                continue;
+            }
 
-                process = amxp_subproc_find(pid);
-                when_null(process, exit);
+            process = amxp_subproc_find(pid);
+            when_null(process, exit);
 
-                while(retry && amxp_subproc_is_running(process)) {
-                    SAH_TRACEZ_NOTICE(ME, "Stopping Mosquitto process");
+            while(retry && amxp_subproc_is_running(process)) {
+                SAH_TRACEZ_NOTICE(ME, "Stopping Mosquitto process");
 
-                    amxp_subproc_kill(process, SIGKILL);
-                    if(!amxp_subproc_wait(process, 1000)) {
-                    }
-                    retry--;
+                amxp_subproc_kill(process, SIGKILL);
+                if(!amxp_subproc_wait(process, 1000)) {
                 }
+                retry--;
+            }
 
-                if(amxp_subproc_is_running(process)) {
-                    SAH_TRACEZ_ERROR(ME, "Failed to stop Mosquitto process.");
-                    ret = false;
-                } else {
-                    amxp_slot_disconnect(amxp_subproc_get_sigmngr(process), "stop", termination_callback);
-                    termination_callback = NULL;
-                    amxp_subproc_delete(&process);
+            if(amxp_subproc_is_running(process)) {
+                SAH_TRACEZ_ERROR(ME, "Failed to stop Mosquitto process.");
+                ret = false;
+            } else {
+                amxp_slot_disconnect(amxp_subproc_get_sigmngr(process), "stop", termination_callback);
+                termination_callback = NULL;
+                amxp_subproc_delete(&process);
 
-                    if(!broker_process_unsetFW(object)) {
-                        SAH_TRACEZ_WARNING(ME, "Failed to unset firewall");
-                    }
+                if(!broker_process_unsetFW(object)) {
+                    SAH_TRACEZ_WARNING(ME, "Failed to unset firewall");
                 }
             }
 exit:

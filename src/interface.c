@@ -65,6 +65,9 @@
 bool mqttbroker_all_interfaces_up(amxd_object_t* object) {
     bool ret = false;
     amxd_object_t* brokers = amxd_dm_findf(mqttbroker_get_dm(), "MQTTBroker.Broker.");
+    char* alias = amxd_object_get_value(cstring_t, object, "Alias", NULL);
+    SAH_TRACEZ_INFO(ME, "Checking if all interfaces of instances related to broker %s are up:", alias);
+    free(alias);
 
     when_null(object, exit);
     when_null(brokers, exit);
@@ -120,7 +123,7 @@ static void mqttbroker_interface_query_isup_cb(UNUSED const char* sig_name,
     isup = amxc_var_dyncast(bool, data);
 
     if(isup) {
-        SAH_TRACEZ_INFO(ME, "Interface %s of mqtt broker is up, connect", broker->interface.name);
+        SAH_TRACEZ_INFO(ME, "Interface %s of mqtt broker is up", broker->interface.name);
         broker->interface.isup = true;
     } else {
         SAH_TRACEZ_ERROR(ME, "Interface %s of mqtt broker is down, disconnect", broker->interface.name);

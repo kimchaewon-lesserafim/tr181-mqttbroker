@@ -1,3 +1,9 @@
+tr181-mqttbroker (0.0.35) unstable; urgency=medium
+
+  * [tr181-mqttbroker][prplOS] MQTT broker fails to enable a disabled broker
+
+ -- SAH bot <sahbot@softathome.com>  Wed, 16 Oct 2024 15:47:18 +0000
+
 tr181-mqttbroker (0.0.34) unstable; urgency=medium
 
   * [mosquitto] - Enable error logs by default
