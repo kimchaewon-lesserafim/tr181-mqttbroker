@@ -1,3 +1,9 @@
+tr181-mqttbroker (0.0.36) unstable; urgency=medium
+
+  * [MQTTBroker] when changing password very fast some entries are skipped in the passwd file
+
+ -- SAH bot <sahbot@softathome.com>  Tue, 22 Oct 2024 06:41:51 +0000
+
 tr181-mqttbroker (0.0.35) unstable; urgency=medium
 
   * [tr181-mqttbroker][prplOS] MQTT broker fails to enable a disabled broker

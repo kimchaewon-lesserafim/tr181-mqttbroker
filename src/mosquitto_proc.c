@@ -180,12 +180,12 @@ static bool broker_process_create_passwd_file(amxd_object_t* object, const char*
             goto err;
         }
 
-        ok_process = amxp_subproc_start(process_passwd, (char*) "mosquitto_passwd", "-b", path, username, password, NULL); // add user and password to password file
-        amxp_subproc_delete(&process_passwd);
+        ok_process = amxp_subproc_start_wait(process_passwd, 1000, (char*) "mosquitto_passwd", "-b", path, username, password, NULL); // add user and password to password file
 
         if(ok_process) {
             SAH_TRACEZ_ERROR(ME, "Failed to run mosquitto_passwd");
         }
+        amxp_subproc_delete(&process_passwd);
 err:
         free(username);
         free(password);
