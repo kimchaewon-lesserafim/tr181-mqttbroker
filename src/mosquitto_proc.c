@@ -529,7 +529,9 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
                     fprintf(fPointer, "acl_file %s\n", aclPath);
                 }
             } else {
-                fprintf(fPointer, "allow_anonymous true\n");
+                if(!idAsUsername) {
+                    fprintf(fPointer, "allow_anonymous true\n");
+                }
             }
 
             if((!string_empty(certFile)) && (!string_empty(keyFile))) {

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.0.37 - 2024-11-25(16:19:58 +0000)
+
+### Other
+
+- [Security][SAHPairing]AllowAnonymous=1 by default in MQTTBroker
+
 ## Release v0.0.36 - 2024-10-22(06:41:51 +0000)
 
 ### Other
