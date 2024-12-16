@@ -110,7 +110,7 @@
             * If empty, it will be the single listener of a new broker.
             * @version V1.0
             */
-            %protected %persistent uint32 '${prefix_}BrokerID' {
+            %protected %persistent uint32 '${global_vendor_prefix_}BrokerID' {
                 userflags %upc;
                 default 0;
             }
@@ -180,8 +180,8 @@
             * List of users allowed authenticate the MQTT clients, which connect to the MQTT broker.
             * @version V1.0
             */
-            %persistent object '${prefix_}User'[] {
-                counted with '${prefix_}UserNumberOfEntries';
+            %persistent object '${global_vendor_prefix_}User'[] {
+                counted with '${global_vendor_prefix_}UserNumberOfEntries';
 
                 /**
                 * A non-volatile unique key used to reference this instance.
@@ -333,22 +333,22 @@
             contains("parameters.Enable")';
 
     on event "dm:object-changed" call mqtt_broker_user_changed
-    filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\..*\.$"';
+    filter 'path matches "^MQTTBroker\.Broker\..*\.${global_vendor_prefix_}User\..*\.$"';
 
     on event "dm:instance-added" call mqtt_broker_auth_changed
-    filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\.$"';
+    filter 'path matches "^MQTTBroker\.Broker\..*\.${global_vendor_prefix_}User\.$"';
 
     on event "dm:instance-removed" call mqtt_broker_auth_changed
-    filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\.$"';
+    filter 'path matches "^MQTTBroker\.Broker\..*\.${global_vendor_prefix_}User\.$"';
 
     on event "dm:object-changed" call mqtt_broker_acl_changed
-    filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\..*\.ACL\..*\.$"';
+    filter 'path matches "^MQTTBroker\.Broker\..*\.${global_vendor_prefix_}User\..*\.ACL\..*\.$"';
 
     on event "dm:instance-added" call mqtt_broker_acl_changed
-    filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\..*\.ACL\.$"';
+    filter 'path matches "^MQTTBroker\.Broker\..*\.${global_vendor_prefix_}User\..*\.ACL\.$"';
 
     on event "dm:instance-removed" call mqtt_broker_acl_changed
-    filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\..*\.ACL\.$"';
+    filter 'path matches "^MQTTBroker\.Broker\..*\.${global_vendor_prefix_}User\..*\.ACL\.$"';
 
     on event "dm:object-changed" call mqtt_broker_updated
     filter 'path matches "^MQTTBroker\.Broker\..*\.$" &&
