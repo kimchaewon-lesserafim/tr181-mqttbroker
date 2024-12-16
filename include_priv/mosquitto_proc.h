@@ -63,6 +63,7 @@ extern "C"
 
 bool broker_process_start(amxd_object_t* object);
 bool broker_process_stop(amxd_object_t* object);
+void process_cleanup(void);
 
 #ifdef __cplusplus
 }

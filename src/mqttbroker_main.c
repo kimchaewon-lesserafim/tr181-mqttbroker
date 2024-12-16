@@ -54,6 +54,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
+#include <time.h>
 #include <string.h>
 #include <pthread.h>
 #include <sys/stat.h>
@@ -64,6 +65,7 @@
 #include "dm_mqttbroker.h"
 #include "firewall.h"
 #include "interface.h"
+#include "mosquitto_proc.h"
 
 static mqttbroker_app_t app;
 
@@ -75,11 +77,13 @@ static void mqttbroker_init(amxd_dm_t* dm, amxo_parser_t* parser) {
     app.parser = parser;
     netmodel_initialize();
     load_mod_firewall(parser);
+    srand((unsigned int) time(NULL));
     mqtt_init_enable();
 }
 
 static void mqttbroker_exit(UNUSED amxd_dm_t* dm, UNUSED amxo_parser_t* parser) {
     netmodel_cleanup();
+    process_cleanup();
     app.dm = NULL;
     app.parser = NULL;
 }

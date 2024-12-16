@@ -58,6 +58,7 @@
 #include <pthread.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <errno.h>
 #include <debug/sahtrace.h>
 #include <debug/sahtrace_macros.h>
 #include "mosquitto_proc.h"
@@ -81,7 +82,105 @@
 #define string_empty(X) ((X == NULL) || (*X == '\0'))
 #define BUFFER_SIZE 1024
 
+typedef struct {
+    char address[256];
+    uint32_t port;
+    uint32_t priority;
+    uint32_t weight;
+} server_class_t;
+typedef struct process_t {
+    pid_t pid;
+    int fd_stdout;
+    int fd_stderr;
+    amxc_llist_it_t it;
+} process_t;
+
 amxp_slot_fn_t termination_callback = NULL;
+amxc_llist_t* process_list = NULL;
+
+void process_cleanup(void) {
+    amxc_llist_delete(&process_list, NULL);
+}
+
+static process_t* create_broker_process(pid_t pid, int fd_stdout, int fd_stderr) {
+    process_t* new_process = NULL;
+
+    if(process_list == NULL) {
+        amxc_llist_new(&process_list);
+        when_null(process_list, exit);
+    }
+
+    new_process = (process_t*) calloc(1, sizeof(process_t));
+    when_null_trace(new_process, exit, ERROR, "Could not allocate memory");
+
+    new_process->pid = pid;
+    new_process->fd_stdout = fd_stdout;
+    new_process->fd_stderr = fd_stderr;
+
+    if(amxc_llist_append(process_list, &new_process->it) != 0) {
+        SAH_TRACEZ_ERROR(ME, "Failed to add process to list");
+        free(new_process);
+        new_process = NULL;
+    }
+
+exit:
+    return new_process;
+}
+
+static process_t* find_broker_process_by_pid(pid_t pid) {
+    process_t* process = NULL;
+    amxc_llist_for_each(it, process_list) {
+        process = amxc_llist_it_get_data(it, process_t, it);
+        if(process->pid == pid) {
+            break;
+        }
+    }
+    return process;
+}
+
+static int delete_broker_process_by_pid(pid_t pid) {
+    int ret = -1;
+    process_t* process = find_broker_process_by_pid(pid);
+    if((process == NULL)) {
+        SAH_TRACEZ_ERROR(ME, "Process with PID %d not found", pid);
+        goto exit;
+    }
+
+    if((process->pid != pid)) {
+        SAH_TRACEZ_ERROR(ME, "Process with PID %d not found", pid);
+        goto exit;
+    }
+
+    amxc_llist_it_take(&process->it);
+    free(process);
+
+    if(amxc_llist_is_empty(process_list)) {
+        amxc_llist_delete(&process_list, NULL);
+        process_list = NULL;
+    }
+
+    ret = 0;
+exit:
+    return ret;
+}
+
+static int get_fd_by_pid(pid_t pid, const char* fd_type) {
+    process_t* process = find_broker_process_by_pid(pid);
+    int ret = 0;
+    when_null(process, exit);
+    if(string_empty(fd_type)) {
+        goto exit;
+    }
+
+    if(strcmp(fd_type, "stdout") == 0) {
+        ret = process->fd_stdout;
+    }
+    if(strcmp(fd_type, "stderr") == 0) {
+        ret = process->fd_stderr;
+    }
+exit:
+    return ret;
+}
 
 static inline char* broker_process_get_file_path(const char* alias, const char* file) {
     amxc_string_t path;
@@ -425,12 +524,269 @@ exit:
     return res;
 }
 
+static int compareServersByPriorityAndWeight(amxc_array_it_t* a, amxc_array_it_t* b) {
+    const server_class_t* serverA = (const server_class_t*) a->data;
+    const server_class_t* serverB = (const server_class_t*) b->data;
+
+    if(serverA->priority < serverB->priority) {
+        return -1;
+    } else if(serverA->priority > serverB->priority) {
+        return 1;
+    }
+
+    if(serverA->weight < serverB->weight) {
+        return -1;
+    } else if(serverA->weight > serverB->weight) {
+        return 1;
+    }
+
+    return 0;
+}
+
+static int compareServersRandomly(UNUSED amxc_array_it_t* a, UNUSED amxc_array_it_t* b) {
+    return (rand() % 3) - 1;
+}
+static void sortServers(amxc_array_t* serversArray, int usePriority) {
+    when_null(serversArray, exit);
+
+    if(amxc_array_is_empty(serversArray)) {
+        goto exit;
+    }
+
+    if(usePriority) {
+        amxc_array_sort(serversArray, compareServersByPriorityAndWeight);
+    } else {
+        amxc_array_sort(serversArray, compareServersRandomly);
+    }
+exit:
+    return;
+}
+
+static void addServer(amxc_array_t* serversArray, const char* address, uint32_t port, uint32_t priority, uint32_t weight) {
+    server_class_t* server = (server_class_t*) calloc(1, sizeof(server_class_t));
+    when_null(server, exit);
+
+    strncpy(server->address, address, sizeof(server->address) - 1);
+    server->address[sizeof(server->address) - 1] = '\0';
+
+    server->port = port;
+    server->priority = priority;
+    server->weight = weight;
+    amxc_array_grow(serversArray, 1);
+    amxc_array_append_data(serversArray, (void*) server);
+exit:
+    return;
+}
+
+static bool buildServerString(amxc_array_t* servers_array, amxc_string_t servers_str, FILE* fPointer) {
+    int32_t size = 0;
+    int count = 0;
+    bool ret = false;
+
+    if((servers_array == NULL) || (amxc_array_is_empty(servers_array))) {
+        goto exit;
+    }
+
+    size = amxc_array_size(servers_array);
+
+    for(int i = 0; i < size; i++) {
+        server_class_t* server = (server_class_t*) amxc_array_get_data_at(servers_array, i);
+        if(server) {
+            if(count > 0) {
+                amxc_string_appendf(&servers_str, ", ");
+            }
+            amxc_string_appendf(&servers_str, "%s:%d", server->address, server->port);
+            count++;
+        }
+    }
+
+    if(count == 0) {
+        goto exit;
+    } else if(count > 1) {
+        fprintf(fPointer, "addresses %s\n", amxc_string_get(&servers_str, 0));
+    } else {
+        fprintf(fPointer, "address %s\n", amxc_string_get(&servers_str, 0));
+    }
+    ret = true;
+exit:
+    return ret;
+}
+
+static void broker_array_it_free(amxc_array_it_t* it) {
+    free(it->data);
+}
+
+static bool broker_process_set_bridge_servers(FILE* fPointer, amxd_object_t* object) {
+    bool res = false;
+    amxd_object_t* servers_obj = NULL;
+    amxc_array_t servers_array;
+    amxc_string_t servers_str;
+
+    amxc_array_init(&servers_array, 0);
+    amxc_string_init(&servers_str, 0);
+
+    when_null(object, exit);
+    servers_obj = amxd_object_get_child(object, "Server");
+
+    amxd_object_for_each(instance, it, servers_obj) {
+        amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+        uint32_t enable = amxd_object_get_value(uint32_t, instance, "Enable", NULL);
+        cstring_t address = amxd_object_get_value(cstring_t, instance, "Address", NULL);
+        uint32_t port = amxd_object_get_value(uint32_t, instance, "Port", NULL);
+        uint32_t priority = amxd_object_get_value(uint32_t, instance, "Priority", NULL);
+        uint32_t weight = amxd_object_get_value(uint32_t, instance, "Weight", NULL);
+
+        if((enable) && (!string_empty(address))) {
+            addServer(&servers_array, address, port, priority, weight);
+        }
+
+        free(address);
+    }
+    sortServers(&servers_array, 1);
+    res = buildServerString(&servers_array, servers_str, fPointer);
+exit:
+    amxc_array_clean(&servers_array, broker_array_it_free);
+    amxc_string_clean(&servers_str);
+    return res;
+}
+
+static bool broker_process_set_bridge_subs(FILE* fPointer, amxd_object_t* object) {
+    bool res = false;
+    amxd_object_t* subs = NULL;
+
+
+    when_null(object, exit);
+    subs = amxd_object_get_child(object, "Subscription");
+
+    amxd_object_for_each(instance, it, subs) {
+        amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+        uint32_t enable = amxd_object_get_value(uint32_t, instance, "Enable", NULL);
+        cstring_t alias = amxd_object_get_value(cstring_t, instance, "Alias", NULL);
+        cstring_t topic = amxd_object_get_value(cstring_t, instance, "Topic", NULL);
+        cstring_t localPrefix = amxd_object_get_value(cstring_t, instance, "LocalPrefix", NULL);
+        cstring_t remotePrefix = amxd_object_get_value(cstring_t, instance, "RemotePrefix", NULL);
+        cstring_t direction = amxd_object_get_value(cstring_t, instance, "Direction", NULL);
+        uint32_t qos = amxd_object_get_value(uint32_t, instance, "QoS", NULL);
+        amxc_string_t topic_str;
+        amxc_string_t local_pre_str;
+        amxc_string_t remote_pre_str;
+
+        amxc_string_init(&topic_str, 0);
+        amxc_string_init(&local_pre_str, 0);
+        amxc_string_init(&remote_pre_str, 0);
+
+        amxc_string_setf(&topic_str, "%s", topic);
+        amxc_string_setf(&local_pre_str, "%s", localPrefix);
+        amxc_string_setf(&remote_pre_str, "%s", remotePrefix);
+
+        if(string_empty(topic)) {
+            amxc_string_setf(&topic_str, "\"\"");
+            if(string_empty(localPrefix) || string_empty(remotePrefix)) {
+                SAH_TRACEZ_ERROR(ME, "Topic %s pattern is not valid", alias);
+                update_param_string(instance, "Status", "Error");
+                enable = 0;
+            }
+        } else {
+            if(string_empty(localPrefix)) {
+                amxc_string_setf(&local_pre_str, "\"\"");
+            }
+            if(string_empty(remotePrefix)) {
+                amxc_string_setf(&remote_pre_str, "\"\"");
+            }
+        }
+
+        if(enable) {
+            fprintf(fPointer, "topic %s %s %d %s %s\n", amxc_string_get(&topic_str, 0), direction, qos, amxc_string_get(&local_pre_str, 0), amxc_string_get(&remote_pre_str, 0));
+            update_param_string(instance, "Status", "Enabled");
+        }
+
+        free(alias);
+        free(topic);
+        free(localPrefix);
+        free(remotePrefix);
+        free(direction);
+        amxc_string_clean(&topic_str);
+        amxc_string_clean(&local_pre_str);
+        amxc_string_clean(&remote_pre_str);
+    }
+
+    res = true;
+exit:
+    return res;
+}
+
+static bool broker_process_set_bridges(FILE* fPointer, amxd_object_t* object) {
+    bool res = false;
+    amxd_object_t* bridges = NULL;
+
+    when_null(object, exit);
+
+    bridges = amxd_object_get_child(object, "Bridge");
+    amxd_object_for_each(instance, it, bridges) {
+        amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+        uint32_t enable = amxd_object_get_value(uint32_t, instance, "Enable", NULL);
+        cstring_t alias = amxd_object_get_value(cstring_t, instance, "Alias", NULL);
+        cstring_t name = amxd_object_get_value(cstring_t, instance, "Name", NULL);
+        cstring_t clientId = amxd_object_get_value(cstring_t, instance, "ClientID", NULL);
+        cstring_t username = amxd_object_get_value(cstring_t, instance, "Username", NULL);
+        cstring_t password = amxd_object_get_value(cstring_t, instance, "Password", NULL);
+        cstring_t protocolVersion = amxd_object_get_value(cstring_t, instance, "ProtocolVersion", NULL);
+        cstring_t serverSelectionAlgorithm = amxd_object_get_value(cstring_t, instance, "ServerSelectionAlgorithm", NULL);
+        bool cleanSession = amxd_object_get_value(bool, instance, "CleanSession", NULL);
+        uint32_t keepAliveTime = amxd_object_get_value(uint32_t, instance, "KeepAliveTime", NULL);
+        uint32_t serverEntries = amxd_object_get_value(uint32_t, instance, "ServerNumberOfEntries", NULL);
+
+        if(enable) {
+            if(!string_empty(name)) {
+                fprintf(fPointer, "connection %s\n", name);
+            } else {
+                fprintf(fPointer, "connection %s\n", alias);
+            }
+            if(!string_empty(clientId)) {
+                fprintf(fPointer, "remote_clientid %s\n", clientId);
+            }
+            if((!string_empty(username)) && (!string_empty(password))) {
+                fprintf(fPointer, "remote_username %s\n", username);
+                fprintf(fPointer, "remote_password %s\n", password);
+            }
+            if(!string_empty(protocolVersion)) {
+                if(strcmp(protocolVersion, "3.1") == 0) {
+                    fprintf(fPointer, "bridge_protocol_version mqttv31\n");
+                }
+                if(strcmp(protocolVersion, "3.1.1") == 0) {
+                    fprintf(fPointer, "bridge_protocol_version mqttv311\n");
+                }
+                if(strcmp(protocolVersion, "5") == 0) {
+                    fprintf(fPointer, "bridge_protocol_version mqttv50\n");
+                }
+            }
+            if((serverEntries > 1) && (!string_empty(serverSelectionAlgorithm)) && (strcmp(serverSelectionAlgorithm, "RoundRobin") == 0)) {
+                fprintf(fPointer, "round_robin true\n");
+            }
+            fprintf(fPointer, "cleansession %s\n", cleanSession ? "true" : "false");
+            fprintf(fPointer, "keepalive_interval %d\n", keepAliveTime);
+            broker_process_set_bridge_servers(fPointer, instance);
+            broker_process_set_bridge_subs(fPointer, instance);
+            fprintf(fPointer, "\n");
+        }
+
+        free(name);
+        free(alias);
+        free(clientId);
+        free(username);
+        free(password);
+        free(protocolVersion);
+        free(serverSelectionAlgorithm);
+    }
+    res = true;
+exit:
+    return res;
+}
+
 static bool broker_process_writeConfig(amxd_object_t* object) {
     bool ret = false;
     amxd_object_t* mqttbroker = amxd_dm_findf(mqttbroker_get_dm(), "MQTTBroker.");
     amxd_object_t* brokers = amxd_dm_findf(mqttbroker_get_dm(), "MQTTBroker.Broker.");
-    char* logDest = amxd_object_get_value(cstring_t, mqttbroker, "LogDest", NULL);
-    char* logType = amxd_object_get_value(cstring_t, mqttbroker, "LogType", NULL);
     char* runAsUserPath = amxd_object_get_value(cstring_t, mqttbroker, "RunAsUser", NULL);
     bool connectionMessage = amxd_object_get_value(bool, mqttbroker, "ConnectionMessages", NULL);
     char* brokerAlias = amxd_object_get_value(cstring_t, object, "Alias", NULL);
@@ -464,13 +820,8 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
         fprintf(fPointer, "user root\n");
     }
 
-    if(!string_empty(logDest)) {
-        fprintf(fPointer, "log_dest %s\n", logDest);
-    }
-    if(!string_empty(logType)) {
-        fprintf(fPointer, "log_type %s\n", logType);
-    }
-
+    fprintf(fPointer, "log_type all\n");
+    fprintf(fPointer, "log_dest stdout\n");
     fprintf(fPointer, "connection_messages %s\n", connectionMessage ? "true" : "false");
 
     fprintf(fPointer, "per_listener_settings true\n");
@@ -575,6 +926,8 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
             }
 
             fprintf(fPointer, "\n");
+            broker_process_set_bridges(fPointer, instance);
+            fprintf(fPointer, "\n");
         }
 
         free(socketDomain);
@@ -596,8 +949,6 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
     ret = true;
 
 exit:
-    free(logDest);
-    free(logType);
     free(confPath);
     free(brokerAlias);
     free(runAsUserPath);
@@ -690,6 +1041,135 @@ error:
     return retval;
 }
 
+static bool broker_process_disable_subscriptions(amxd_object_t* bridge_obj) {
+    bool res = false;
+    when_null(bridge_obj, exit);
+    amxd_object_t* sub_obj = amxd_object_get_child(bridge_obj, "Subscription");
+    amxd_object_for_each(instance, it, sub_obj) {
+        amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+        update_param_string(instance, "Status", "Disabled");
+    }
+    res = true;
+exit:
+    return res;
+}
+
+static bool broker_process_disable_bridges(amxd_object_t* object) {
+    bool res = false;
+    when_null(object, exit);
+    amxd_object_t* bridge_obj = amxd_object_get_child(object, "Bridge");
+    amxd_object_for_each(instance, it, bridge_obj) {
+        amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+        update_param_string(instance, "Status", "Disabled");
+        broker_process_disable_subscriptions(instance);
+    }
+    res = true;
+exit:
+    return res;
+}
+
+static bool broker_process_bridge_status(amxd_object_t* object, const char* bridge_log, const char* status) {
+    bool res = false;
+    amxd_object_t* bridges = NULL;
+    amxc_string_t bridge_string;
+
+    when_null(object, exit);
+    bridges = amxd_object_get_child(object, "Bridge");
+    amxc_string_init(&bridge_string, 0);
+    amxc_string_append(&bridge_string, bridge_log, strlen(bridge_log));
+
+    amxd_object_for_each(instance, it, bridges) {
+        amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+        uint32_t enable = amxd_object_get_value(uint32_t, instance, "Enable", NULL);
+        if(enable) {
+            char* name = amxd_object_get_value(cstring_t, instance, "Name", NULL);
+            char* clientId = amxd_object_get_value(cstring_t, instance, "ClientId", NULL);
+            if((amxc_string_search(&bridge_string, name, 0) != -1) || (amxc_string_search(&bridge_string, clientId, 0) != -1)) {
+                update_param_string(instance, "Status", status);
+            }
+            free(name);
+            free(clientId);
+        }
+    }
+    res = true;
+    amxc_string_clean(&bridge_string);
+exit:
+    return res;
+}
+
+static void broker_parse_logs(const char* output) {
+    amxc_string_t log_string;
+    amxd_object_t* brokers = amxd_dm_findf(mqttbroker_get_dm(), "MQTTBroker.Broker.");
+
+    if(STRING_EMPTY(output)) {
+        return;
+    }
+
+    amxc_string_init(&log_string, 0);
+    amxc_string_append(&log_string, output, strlen(output));
+
+    if(amxc_string_search(&log_string, "Error:", 0) != -1) {
+        SAH_TRACEZ_ERROR(ME, "%s", output);
+    } else if(amxc_string_search(&log_string, "Warning:", 0) != -1) {
+        SAH_TRACEZ_WARNING(ME, "%s", output);
+    } else {
+        SAH_TRACEZ_INFO(ME, "%s", output);
+    }
+
+    if((amxc_string_search(&log_string, "Bridge", 0) != -1) && (amxc_string_search(&log_string, "sending CONNECT", 0) != -1)) {
+        amxd_object_for_each(instance, it, brokers) {
+            amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+            uint32_t enable = amxd_object_get_value(uint32_t, instance, "Enable", NULL);
+            if(enable) {
+                broker_process_bridge_status(instance, amxc_string_get(&log_string, 0), "Connecting");
+            }
+        }
+    }
+
+    if(amxc_string_search(&log_string, "Error creating bridge: Broken pipe.", 0) != -1) {
+        amxd_object_for_each(instance, it, brokers) {
+            amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+            uint32_t enable = amxd_object_get_value(uint32_t, instance, "Enable", NULL);
+            char* status = amxd_object_get_value(cstring_t, instance, "Status", NULL);
+            if(enable && (strcmp(status, "Connecting") == 0) && (strcmp(status, "Error_BrokerUnreachable") != 0)) {
+                broker_process_bridge_status(instance, amxc_string_get(&log_string, 0), "Error_BrokerUnreachable");
+            }
+            free(status);
+        }
+    }
+
+    if(amxc_string_search(&log_string, "Received SUBACK from ", 0) != -1) {
+        amxd_object_for_each(instance, it, brokers) {
+            amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
+            uint32_t enable = amxd_object_get_value(uint32_t, instance, "Enable", NULL);
+            if(enable) {
+                broker_process_bridge_status(instance, amxc_string_get(&log_string, 0), "Connected");
+            }
+        }
+    }
+
+    amxc_string_clean(&log_string);
+}
+
+static void broker_read_subproc(int fdesc, UNUSED void* priv) {
+    char* line = NULL;
+    size_t len = 0;
+    FILE* fp = NULL;
+    int _fd = dup(fdesc);
+    fp = fdopen(_fd, "r");
+
+    when_null_trace(fp, exit, ERROR, "unable to open mosquitto log: %s", strerror(errno));
+
+    while((getline(&line, &len, fp)) != -1) {
+        broker_parse_logs(line);
+    }
+
+    free(line);
+    fclose(fp);
+exit:
+    return;
+}
+
 bool broker_process_stop(amxd_object_t* object) {
     amxd_object_t* brokers = amxd_dm_findf(mqttbroker_get_dm(), "MQTTBroker.Broker.");
     amxp_subproc_t* process = NULL;
@@ -708,6 +1188,10 @@ bool broker_process_stop(amxd_object_t* object) {
 
             process = amxp_subproc_find(pid);
             when_null(process, exit);
+
+            amxo_connection_remove(mqttbroker_get_parser(), get_fd_by_pid(pid, "stdout"));
+            amxo_connection_remove(mqttbroker_get_parser(), get_fd_by_pid(pid, "stderr"));
+            delete_broker_process_by_pid(pid);
 
             while(retry && amxp_subproc_is_running(process)) {
                 SAH_TRACEZ_NOTICE(ME, "Stopping Mosquitto process");
@@ -734,6 +1218,7 @@ exit:
             if(ret) {
                 broker_clean_files(instance);
                 update_param_string(instance, "Status", "Disabled");
+                broker_process_disable_bridges(instance);
             }
         }
     }
@@ -743,6 +1228,7 @@ exit:
 static bool broker_process_go(amxd_object_t* object) {
     amxp_subproc_t* process_mqttbroker = NULL;
     amxd_object_t* brokers = amxd_dm_findf(mqttbroker_get_dm(), "MQTTBroker.Broker.");
+    process_t* process = NULL;
     int32_t fd_stdout = -1;
     int32_t fd_stderr = -1;
     int pid = 0;
@@ -765,6 +1251,24 @@ static bool broker_process_go(amxd_object_t* object) {
         goto exit;
     }
 
+    if(fcntl(fd_stdout, F_SETFL, fcntl(fd_stdout, F_GETFL, 0) | O_NONBLOCK) < 0) {
+        SAH_TRACEZ_ERROR(ME, "Failed to make stdout non blocking");
+        goto exit;
+    }
+
+    if(fcntl(fd_stderr, F_SETFL, fcntl(fd_stderr, F_GETFL, 0) | O_NONBLOCK) < 0) {
+        SAH_TRACEZ_ERROR(ME, "Failed to make stderr non blocking");
+        goto exit;
+    }
+
+    if(amxo_connection_add(mqttbroker_get_parser(), fd_stdout, broker_read_subproc, NULL, AMXO_CUSTOM, NULL) != 0) {
+        SAH_TRACEZ_ERROR(ME, "amxo_connection_add failed for stdout");
+    }
+
+    if(amxo_connection_add(mqttbroker_get_parser(), fd_stderr, broker_read_subproc, NULL, AMXO_CUSTOM, NULL) != 0) {
+        SAH_TRACEZ_ERROR(ME, "amxo_connection_add failed for stderr");
+    }
+
     confFile = amxd_object_get_value(cstring_t, object, "ConfFile", NULL);
     bool ok_process = amxp_subproc_start(process_mqttbroker, (char*) "mosquitto", "-c", confFile, NULL);
     free(confFile);
@@ -780,6 +1284,12 @@ static bool broker_process_go(amxd_object_t* object) {
     if(amxp_subproc_is_running(process_mqttbroker)) {
         ret = true;
     }
+
+    process = create_broker_process(pid, fd_stdout, fd_stderr);
+    if(!process) {
+        SAH_TRACEZ_ERROR(ME, "Failed to create process entry.");
+    }
+
 exit:
     amxd_object_for_each(instance, it, brokers) {
         amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);

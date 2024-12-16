@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.0 - 2024-12-16(16:57:48 +0000)
+
+### Other
+
+- [Prpl][SoW2024]MQTT Broker Bridge Functionality
+
 ## Release v0.0.37 - 2024-11-25(16:19:58 +0000)
 
 ### Other

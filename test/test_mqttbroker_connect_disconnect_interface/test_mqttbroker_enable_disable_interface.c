@@ -274,7 +274,6 @@ void test_passwdfile_created(UNUSED void** state) {
 
     while((read = getline(&line, &len, file)) != -1) {
         if(read > 0) {
-            printf("line:%s\n", line);
             amxc_string_set(&str, line);
             if(amxc_string_search(&str, "password_file /var/mqttbroker/DummyBroker_mosquitto.pass", 0) != -1) {
                 found = true;
@@ -342,7 +341,6 @@ void test_aclfile_created(UNUSED void** state) {
     assert_non_null(file);
     while((read = getline(&line, &len, file)) != -1) {
         if(read > 0) {
-            printf("line:%s\n", line);
             amxc_string_set(&str, line);
             if(amxc_string_search(&str, "user testUsernameAgain", 0) != -1) {
                 foundUser = true;
@@ -359,7 +357,6 @@ void test_aclfile_created(UNUSED void** state) {
     assert_non_null(file);
     while((read = getline(&line, &len, file)) != -1) {
         if(read > 0) {
-            printf("line:%s\n", line);
             amxc_string_set(&str, line);
             if(amxc_string_search(&str, "acl_file /var/mqttbroker/DummyBroker_mosquitto.acl", 0) != -1) {
                 foundEntry = true;
@@ -394,7 +391,6 @@ void test_aclfile_created(UNUSED void** state) {
     assert_non_null(file);
     while((read = getline(&line, &len, file)) != -1) {
         if(read > 0) {
-            printf("line:%s\n", line);
             amxc_string_set(&str, line);
             if(amxc_string_search(&str, "topic read testTopic2", 0) != -1) {
                 foundTopic = true;

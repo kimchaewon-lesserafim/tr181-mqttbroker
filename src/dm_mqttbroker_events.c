@@ -341,6 +341,55 @@ void _mqtt_broker_auth_changed(UNUSED const char* const sig_name,
     free(password);
 }
 
+void _mqtt_broker_bridge_changed(UNUSED const char* const sig_name,
+                                 const amxc_var_t* const data,
+                                 UNUSED void* const priv) {
+    amxd_dm_t* dm = mqttbroker_get_dm();
+    amxd_object_t* bridge_object = amxd_dm_signal_get_object(dm, data);
+    amxd_object_t* parent_obj = amxd_object_get_parent(amxd_object_get_parent(bridge_object));
+    bool broker_enable = amxd_object_get_value(bool, parent_obj, "Enable", NULL);
+    bool bridge_enable = amxd_object_get_value(bool, bridge_object, "Enable", NULL);
+
+    if(broker_enable && bridge_enable) {
+        mqtt_broker_disable(parent_obj);
+        mqtt_broker_update(parent_obj);
+    }
+}
+
+void _mqtt_broker_bridge_sub_changed(UNUSED const char* const sig_name,
+                                     const amxc_var_t* const data,
+                                     UNUSED void* const priv) {
+    amxd_dm_t* dm = mqttbroker_get_dm();
+    amxd_object_t* bridge_sub_object = amxd_dm_signal_get_object(dm, data);
+    amxd_object_t* bridge_obj = amxd_object_get_parent(amxd_object_get_parent(bridge_sub_object));
+    amxd_object_t* parent_obj = amxd_object_get_parent(amxd_object_get_parent(amxd_object_get_parent(amxd_object_get_parent(bridge_sub_object))));
+    bool broker_enable = amxd_object_get_value(bool, parent_obj, "Enable", NULL);
+    bool bridge_enable = amxd_object_get_value(bool, bridge_obj, "Enable", NULL);
+    bool bridge_sub_enable = amxd_object_get_value(bool, bridge_sub_object, "Enable", NULL);
+
+    if(broker_enable && bridge_enable && bridge_sub_enable) {
+        mqtt_broker_disable(parent_obj);
+        mqtt_broker_update(parent_obj);
+    }
+}
+
+void _mqtt_broker_bridge_server_changed(UNUSED const char* const sig_name,
+                                        const amxc_var_t* const data,
+                                        UNUSED void* const priv) {
+    amxd_dm_t* dm = mqttbroker_get_dm();
+    amxd_object_t* bridge_server_object = amxd_dm_signal_get_object(dm, data);
+    amxd_object_t* bridge_obj = amxd_object_get_parent(amxd_object_get_parent(bridge_server_object));
+    amxd_object_t* parent_obj = amxd_object_get_parent(amxd_object_get_parent(amxd_object_get_parent(amxd_object_get_parent(bridge_server_object))));
+    bool broker_enable = amxd_object_get_value(bool, parent_obj, "Enable", NULL);
+    bool bridge_enable = amxd_object_get_value(bool, bridge_obj, "Enable", NULL);
+    bool bridge_server_enable = amxd_object_get_value(bool, bridge_server_object, "Enable", NULL);
+
+    if(broker_enable && bridge_enable && bridge_server_enable) {
+        mqtt_broker_disable(parent_obj);
+        mqtt_broker_update(parent_obj);
+    }
+}
+
 void _mqtt_broker_acl_changed(UNUSED const char* const sig_name,
                               const amxc_var_t* const data,
                               UNUSED void* const priv) {
@@ -416,6 +465,7 @@ void mqtt_broker_update(amxd_object_t* object) {
     when_null(brokers, exit);
 
     status = amxd_object_get_value(cstring_t, object, "Status", NULL);
+    when_null(status, exit);
 
     if(strcmp(status, "Enabled") == 0) {
         goto exit;

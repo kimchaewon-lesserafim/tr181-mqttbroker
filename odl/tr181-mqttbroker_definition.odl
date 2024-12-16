@@ -51,26 +51,6 @@
         %persistent %protected bool ConnectionMessages = true;
 
         /**
-        * Mosquitto setting to send log messages to a particular destination. 
-        * Possible destinations are: stdout, stderr, syslog, topic, file, dlt
-        * @Version V1.0
-        */
-        %persistent %protected string LogDest {
-            on action validate call check_enum ["none", "stdout", "stderr", "syslog", "topic", "file", "dlt"];
-            default "syslog";
-        }
-
-        /**
-        * Mosquitto types of messages to log.  
-        * Possible options are: "none", "debug", "error", "warning", "notice", "information", "subscribe", "unsubscribe", "websockets" and "all".
-        * @Version V1.0
-        */
-        %persistent %protected string LogType {
-            on action validate call check_enum ["none", "debug", "error", "warning", "notice", "information", "subscribe", "unsubscribe", "websockets", "all"];
-            default "error";
-        }
-
-        /**
         * User to which mosquitto will change if run as root. If run as a non-root user, this setting has no effect.
         * @version V1.0
         */
@@ -175,6 +155,230 @@
                 on action validate call check_enum 
                     ["ipv4", "ipv6", "both"];
             }
+
+            /**
+            * Configures MQTT bridges, which are used to communicate with other MQTT brokers.
+            * @version V1.0
+            */
+            %persistent object Bridge[] {
+                counted with BridgeNumberOfEntries;
+
+                /**
+                * A non-volatile unique key used to reference this instance.
+                * @version V1.0
+                */
+                %persistent %unique %key string Alias {
+                    on action validate call check_maximum_length 64;
+                }
+
+                /**
+                * The textual name of the MQTT bridge used for identification.
+                * @version V1.0
+                */
+                %persistent string Name {
+                    on action validate call check_maximum_length 64;
+                }
+
+                /**
+                * Allows to enable or disable the MQTT Bridge.
+                * @version V1.0
+                */
+                %persistent bool Enable = false;
+
+                /**
+                * Indicates the status of the MQTT bridge.
+                * @version V1.0
+                */
+                %read-only string Status {
+                    default "Disabled";
+                    on action validate call check_enum 
+                        ["Disabled", "Connecting", "Connected",
+                        "Error_Misconfigured", "Error_BrokerUnreachable"];
+                }
+
+                /**
+                * The MQTT client identifier used in the CONNECT message.
+                * @version V1.0
+                */
+                %persistent string ClientID {
+                    on action validate call check_maximum_length 256;
+                }
+
+                /**
+                * Username used to authenticate the MQTT broker when making a connection over the MQTT bridge
+                * @version V1.0
+                */
+                %persistent string Username {
+                    on action validate call check_maximum_length 256;
+                }
+
+                /**
+                * Password used to authenticate the MQTT broker when making a connection over the MQTT bridge 
+                * @version V1.0
+                */
+                %persistent string Password {
+                    on action validate call check_maximum_length 256;
+                    on action read call hide_value;
+                }
+
+                /**
+                * Specifies the MQTT protocol version used in MQTT bridge connection.
+                * @version V1.0
+                */
+                %persistent string ProtocolVersion {
+                    default "5";
+                    on action validate call check_enum ["3.1", "3.1.1", "5"];
+                }
+
+                /**
+                * If this flag is set to True, the remote MQTT broker will delete all subscription information after a Disconnect.
+                * @version V1.0
+                */
+                %persistent bool CleanSession = true;
+
+                /**
+                * Keep Alive Time in seconds defines maximum wait time after which a message has to be sent to the remote MQTT broker
+                * @version V1.0
+                */
+                %persistent uint32 KeepAliveTime {
+                    default 60;
+                }
+
+                /**
+                * The algorithm used to select a server entry from the Server table.
+                * @version V1.0
+                */
+                %persistent string ServerSelectionAlgorithm {
+                    default "Priority";
+                    on action validate call check_enum ["Priority", "RoundRobin", "Random"];
+                }
+
+                /**
+                * List of Servers representing a MQTT bridge server to be used for a Bridge. 
+                * @version V1.0
+                */
+                %persistent object Server[] {
+                    counted with ServerNumberOfEntries;
+
+                    /**
+                    * A non-volatile unique key used to reference this instance.
+                    * @version V1.0
+                    */
+                    %persistent %unique %key string Alias {
+                        on action validate call check_maximum_length 64;
+                    }
+
+                    /**
+                    * Allows to enable or disable this server.
+                    * @version V1.0
+                    */
+                    %persistent bool Enable = false;
+
+                    /**
+                    * The priority of this Server that is used by the Bridge when determining the Server to connect to.
+                    * @version V1.0
+                    */
+                    %persistent uint32 Priority {
+                        on action validate call check_range { min = 0, max = 65535};
+                    }
+
+                    /**
+                    * This parameter specifies a relative weight for entries with the same Priority.
+                    * @version V1.0
+                    */
+                    %persistent uint32 Weight {
+                    }
+
+                    /**
+                    * The remote broker’s IP address or domain name.
+                    * @version V1.0
+                    */
+                    %persistent string Address {
+                        on action validate call check_maximum_length 256;
+                    }
+
+                    /**
+                    * The port used to connect to the remote server.
+                    * @version V1.0
+                    */
+                    %persistent uint32 Port {
+                        on action validate call check_range { min = 1, max = 65535};
+                        default 1883;
+                    }
+                }
+
+                /**
+                * List of MQTT subscriptions handled over the bridge.
+                * @version V1.0
+                */
+                %persistent object Subscription[] {
+                    counted with SubscriptionNumberOfEntries;
+
+                    /**
+                    * A non-volatile unique key used to reference this instance.
+                    * @version V1.0
+                    */
+                    %persistent %unique %key string Alias {
+                        on action validate call check_maximum_length 64;
+                    }
+
+                    /**
+                    * Setting Enable to true activates the handling of this subscription instance.
+                    * @version V1.0
+                    */
+                    %persistent bool Enable = false;
+
+                    /**
+                    * Indicates the status of the Subscription.
+                    * @version V1.0
+                    */
+                    %read-only string Status {
+                        default "Disabled";
+                        on action validate call check_enum 
+                            ["Enabled", "Disabled", "Error"];
+                    }
+
+                    /**
+                    * The subscribed topic
+                    * @version V1.0
+                    */
+                    %persistent string Topic {
+                        on action validate call check_maximum_length 65535;
+                    }
+
+                    /**
+                    * The direction of the subscription.
+                    * @version V1.0
+                    */
+                    %persistent string Direction {
+                        on action validate call check_enum ["out", "in", "both"];
+                        default "out";
+                    }
+
+                    
+                    /**
+                    * The port used to connect to the remote server.
+                    * @version V1.0
+                    */
+                    %persistent uint32 QoS {
+                        on action validate call check_range { min = 0, max = 2};
+                        default 0;
+                    }
+
+                    /**
+                    * The local prefix is used for remapping received topics to the local topics of the MQTT broker
+                    * and to select the topics to be sent over bridge to the remote MQTT broker.
+                    * @version V1.0
+                    */
+                    %persistent string LocalPrefix;
+
+                    /**
+                    * The remote prefix is used for remapping topics to the remote MQTT broker topic lists.
+                    * @version V1.0
+                    */
+                    %persistent string RemotePrefix;
+                }
+            }   
 
             /**
             * List of users allowed authenticate the MQTT clients, which connect to the MQTT broker.
@@ -334,6 +538,18 @@
 
     on event "dm:object-changed" call mqtt_broker_user_changed
     filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\..*\.$"';
+
+    on event "dm:object-changed" call mqtt_broker_bridge_server_changed
+    filter 'path matches "^MQTTBroker\.Broker\..*\.Bridge\..*\.Server\..*\.$" &&
+            !contains("parameters.Status")';
+
+    on event "dm:object-changed" call mqtt_broker_bridge_sub_changed
+    filter 'path matches "^MQTTBroker\.Broker\..*\.Bridge\..*\.Subscription\..*\.$" &&
+            !contains("parameters.Status")';
+
+    on event "dm:object-changed" call mqtt_broker_bridge_changed
+    filter 'path matches "^MQTTBroker\.Broker\..*\.Bridge\..*\.$" &&
+            !contains("parameters.Status")';
 
     on event "dm:instance-added" call mqtt_broker_auth_changed
     filter 'path matches "^MQTTBroker\.Broker\..*\.${prefix_}User\.$"';

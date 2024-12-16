@@ -111,6 +111,18 @@ void _mqtt_broker_user_changed(const char* const sig_name,
                                const amxc_var_t* const data,
                                void* const priv);
 
+void _mqtt_broker_bridge_changed(const char* const sig_name,
+                                 const amxc_var_t* const data,
+                                 void* const priv);
+
+void _mqtt_broker_bridge_sub_changed(const char* const sig_name,
+                                     const amxc_var_t* const data,
+                                     void* const priv);
+
+void _mqtt_broker_bridge_server_changed(const char* const sig_name,
+                                        const amxc_var_t* const data,
+                                        void* const priv);
+
 amxd_status_t _mqtt_broker_cleanup(amxd_object_t* object,
                                    amxd_param_t* param,
                                    amxd_action_t reason,

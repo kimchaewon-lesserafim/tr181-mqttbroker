@@ -1,3 +1,9 @@
+tr181-mqttbroker (0.1.0) unstable; urgency=medium
+
+  * [Prpl][SoW2024]MQTT Broker Bridge Functionality
+
+ -- SAH bot <sahbot@softathome.com>  Mon, 16 Dec 2024 16:57:49 +0000
+
 tr181-mqttbroker (0.0.37) unstable; urgency=medium
 
   * [Security][SAHPairing]AllowAnonymous=1 by default in MQTTBroker
