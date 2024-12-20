@@ -58,6 +58,7 @@ References
 
 Architecture
 ============
+![Broker Architecture diagram](image/MQTTBrokerArchitecture.png)
 
 A broker can be used internally on prplOS or can be contacted from within the network, based on its configuration.
 
@@ -66,6 +67,7 @@ Implementation
 
 Low Level Architecture
 ----------------------
+![Broker Low Level Architecture diagram](image/MQTTBrokerLowLevelArchitecture.png)
 
 ### MQTT Broker
 
@@ -153,8 +155,7 @@ mod-fw-amx provides the Device.Firewall.setService() API to do so efficiently.
 
 Broker statistics is currently unsupported by the plugin.
 
-
-API
+Datamodel
 ---
 
 The standard TR181 Data model API as defined in [https://usp-data-models.broadband-forum.org/tr-181-2-18-1-usp.html#D.Device:2.Device.MQTT.Broker.](https://usp-data-models.broadband-forum.org/tr-181-2-18-1-usp.html#D.Device:2.Device.MQTT.Broker.) is used here.
