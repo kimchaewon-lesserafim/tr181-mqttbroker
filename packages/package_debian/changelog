@@ -1,3 +1,9 @@
+tr181-mqttbroker (0.1.1) unstable; urgency=medium
+
+  * adapt synt to prpl-foundation
+
+ -- SAH bot <sahbot@softathome.com>  Mon, 13 Jan 2025 16:00:49 +0000
+
 tr181-mqttbroker (0.1.0) unstable; urgency=medium
 
   * [Prpl][SoW2024]MQTT Broker Bridge Functionality

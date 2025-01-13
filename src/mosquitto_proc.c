@@ -871,7 +871,6 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
             }
 
             if(usersEntries > 0) {
-                fprintf(fPointer, "allow_anonymous false\n");
                 fprintf(fPointer, "password_file %s\n", passwdPath);
                 if(!broker_process_create_passwd_file(instance, passwdPath)) {
                     SAH_TRACEZ_WARNING(ME, "Failed to create password file");
