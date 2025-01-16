@@ -1,3 +1,9 @@
+tr181-mqttbroker (0.1.2) unstable; urgency=medium
+
+  * [TR181-mqttbroker] Create unit tests for the MQTT Broker Bridge functionality
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 16 Jan 2025 08:48:19 +0000
+
 tr181-mqttbroker (0.1.1) unstable; urgency=medium
 
   * adapt synt to prpl-foundation

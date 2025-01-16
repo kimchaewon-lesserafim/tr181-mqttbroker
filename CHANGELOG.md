@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.1.2 - 2025-01-16(08:48:19 +0000)
+
+### Other
+
+- [TR181-mqttbroker] Create unit tests for the MQTT Broker Bridge functionality
+
 ## Release v0.1.1 - 2025-01-13(16:00:49 +0000)
 
 ### Other

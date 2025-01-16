@@ -1082,7 +1082,7 @@ static bool broker_process_bridge_status(amxd_object_t* object, const char* brid
         uint32_t enable = amxd_object_get_value(uint32_t, instance, "Enable", NULL);
         if(enable) {
             char* name = amxd_object_get_value(cstring_t, instance, "Name", NULL);
-            char* clientId = amxd_object_get_value(cstring_t, instance, "ClientId", NULL);
+            char* clientId = amxd_object_get_value(cstring_t, instance, "ClientID", NULL);
             if((amxc_string_search(&bridge_string, name, 0) != -1) || (amxc_string_search(&bridge_string, clientId, 0) != -1)) {
                 update_param_string(instance, "Status", status);
             }
@@ -1096,7 +1096,7 @@ exit:
     return res;
 }
 
-static void broker_parse_logs(const char* output) {
+void broker_parse_logs(const char* output) {
     amxc_string_t log_string;
     amxd_object_t* brokers = amxd_dm_findf(mqttbroker_get_dm(), "MQTTBroker.Broker.");
 
@@ -1130,7 +1130,7 @@ static void broker_parse_logs(const char* output) {
             amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
             uint32_t enable = amxd_object_get_value(uint32_t, instance, "Enable", NULL);
             char* status = amxd_object_get_value(cstring_t, instance, "Status", NULL);
-            if(enable && (strcmp(status, "Connecting") == 0) && (strcmp(status, "Error_BrokerUnreachable") != 0)) {
+            if(enable && (strcmp(status, "Enabled") == 0)) {
                 broker_process_bridge_status(instance, amxc_string_get(&log_string, 0), "Error_BrokerUnreachable");
             }
             free(status);
