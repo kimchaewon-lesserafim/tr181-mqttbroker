@@ -1,0 +1,131 @@
+name: tr181-mqttbroker
+short_description: "TR-181 compatible MQTT broker"
+long_description: ""
+
+type: plugin
+category: amx
+
+urls:
+  opensource: "https://gitlab.com/prpl-foundation/components/core/plugins/tr181-mqttbroker"
+
+licenses:
+- name: "BSD-2-Clause-Patent"
+
+configs:
+  CONFIG_SAH_AMX_TR181_MQTTBROKER:
+    super: True
+    default: y
+    type: bool
+    description: "TR-181 compatible MQTT broker"
+  CONFIG_SAH_AMX_TR181_MQTTBROKER_ORDER:
+    super: False
+    depends: SAH_AMX_TR181_MQTTBROKER
+    default: 49
+    type: int
+    description: "TR-181 MQTT broker plugin start up order"
+  CONFIG_SAH_AMX_TR181_MQTTBROKER_RUN_AS_USER:
+    depends: CONFIG_SAH_AMX_TR181_MQTTBROKER
+    default: "tr181_app"
+    type: string
+    description: "User that will be used for the tr181-mqttbroker plugin"
+  CONFIG_SAH_AMX_TR181_MQTTBROKER_RUN_AS_GROUP:
+    depends: CONFIG_SAH_AMX_TR181_MQTTBROKER
+    default: "tr181_app"
+    type: string
+    description: "Group that will be used for the tr181-mqttbroker plugin"
+
+makefiles:
+  compile:
+    - directory: "src"
+    - directory: "odl"
+  clean:
+    - directory: "src"
+    - directory: "odl"
+  test:
+    - directory: "test"
+      target: "run"
+    - directory: "test"
+      target: "coverage"
+
+artifacts:
+- source: "output/$(MACHINE)/$(COMPONENT).so"
+  destination: "/usr/lib/amx/$(COMPONENT)/$(COMPONENT).so"
+  permissions: "0755"
+  version: False
+- source: "odl/$(COMPONENT).odl"
+  destination: "/etc/amx/$(COMPONENT)/$(COMPONENT).odl"
+  permissions: "0644"
+- source: "odl/$(COMPONENT)_definition.odl"
+  destination: "/etc/amx/$(COMPONENT)/$(COMPONENT)_definition.odl"
+  permissions: "0644"
+- source: "odl/defaults.d/$(COMPONENT)_defaults.odl"
+  destination: "/etc/amx/$(COMPONENT)/defaults.d/00_$(COMPONENT).odl"
+  permissions: "0644"
+- source: "odl/$(COMPONENT)_mapping.odl"
+  destination: "/etc/amx/tr181-device/extensions/01_device-mqttbroker_mapping.odl"
+  permissions: "0644"
+- source: "odl/$(COMPONENT)_caps.odl"
+  destination: "/etc/amx/$(COMPONENT)/$(COMPONENT)_caps.odl"
+  permissions: "0644"
+- source: "acl/operator/$(COMPONENT).json"
+  destination: "$(ACLDIR)/operator/$(COMPONENT).json"
+  permissions: "0660"
+- source: "$(BINDIR)/amxrt"
+  destination: "$(BINDIR)/$(COMPONENT)"
+  symbolic: "True"
+- source: "$(INITDIR)/$(COMPONENT)"
+  destination: "$(PROCMONDIR)/$(COMPONENT)"
+  symbolic: "True"
+- source: "scripts/$(COMPONENT).sh"
+  destination: "$(INITDIR)/$(COMPONENT)"
+  permissions: "0755"
+  debug:
+    order: $(CONFIG_SAH_AMX_TR181_MQTTBROKER_ORDER)
+  init:
+    start: $(CONFIG_SAH_AMX_TR181_MQTTBROKER_ORDER)
+    stop: $(CONFIG_SAH_AMX_TR181_MQTTBROKER_ORDER)
+
+doc:
+  parser: "amx"
+  odl:
+    - "odl/tr181-mqtt_definition.odl"
+
+dependencies:
+  compile:
+  - name: "libamxc"
+    min: "*"
+  - name: "libamxj"
+    min: "*"
+  - name: "libamxp"
+    min: "*"
+  - name: "libamxd"
+    min: "*"
+  - name: "libamxb"
+    min: "*"
+  - name: "libamxo"
+    min: "*"
+  - name: "libamxm"
+    min: "*"
+  - name: "libsahtrace"
+    min: "*"
+  - name: "libimtp"
+    min: "*"
+  - name: "mosquitto"
+    min: "gen_2.0.5_v2.2.0"
+  - name: "libnetmodel"
+    min: "*"
+  runtime:
+  - name: "libamxc"
+  - name: "libamxj"
+  - name: "libamxp"
+  - name: "libamxd"
+  - name: "libamxb"
+  - name: "libamxo"
+  - name: "libamxm"
+  - name: "libimtp"
+  - name: "libsahtrace"
+  - name: "mod-fw-amx"
+  - name: "mosquitto"
+  - name: "libnetmodel"
+  - name: "mosquitto-client-ssl"
+  - name: "mosquitto-ssl"
