@@ -88,7 +88,7 @@ artifacts:
 doc:
   parser: "amx"
   odl:
-    - "odl/tr181-mqtt_definition.odl"
+    - "odl/$(COMPONENT)_definition.odl"
 
 dependencies:
   compile:
