@@ -88,7 +88,7 @@ artifacts:
 doc:
   parser: "amx"
   odl:
-    - "odl/$(COMPONENT)_definition.odl"
+    - "odl/$(COMPONENT).odl"
 
 dependencies:
   compile:
