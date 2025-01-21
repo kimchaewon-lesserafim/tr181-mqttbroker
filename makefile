@@ -64,7 +64,7 @@ changelog:
 	$(call create_changelog)
 
 doc:
-	$(eval ODLFILES += odl/$(COMPONENT)_definition.odl)
+	$(eval ODLFILES += odl/$(COMPONENT).odl)
 
 	mkdir -p output/xml
 	mkdir -p output/html
