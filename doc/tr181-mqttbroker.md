@@ -158,7 +158,9 @@ Broker statistics is currently unsupported by the plugin.
 Datamodel
 ---
 
-The standard TR181 Data model API as defined in [https://usp-data-models.broadband-forum.org/tr-181-2-18-1-usp.html#D.Device:2.Device.MQTT.Broker.](https://usp-data-models.broadband-forum.org/tr-181-2-18-1-usp.html#D.Device:2.Device.MQTT.Broker.) is used here.
+Datamodel is based on standard TR181 Data model API as defined in [BBF TR-181 datamodel](https://usp-data-models.broadband-forum.org/tr-181-2-18-1-usp.html#D.Device:2.Device.MQTT.Broker.) with  additional specific prpl vendor extensions.
+
+Vendor extension documentaiton can be found in datamodel generated HL-API documentation on the [component gitlab wiki pages](https://tr181-mqttbroker-prpl-foundation-components-core-e964a364c94303.gitlab.io/datamodel/).
 
 Files
 -----
