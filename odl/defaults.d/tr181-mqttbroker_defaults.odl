@@ -4,7 +4,7 @@
     object MQTTBroker.Broker {
         instance add (0, "secure") {
             parameter Name = "secure";
-            parameter AuthPlugin = "/lib/libmosquitto-authplugin-sahpairing.so";
+            parameter AuthPlugin = "";
             parameter Interface = "${ip_intf_lan}";
             parameter Port = 8883;
             parameter SocketDomain = "ipv4";
