@@ -4,7 +4,7 @@
         "."
     ];
 
-    prefix_ = "";
+    global_vendor_prefix_ = "";
 
     defaults_file = "test_tr181-mqttbroker_defaults.odl";
 

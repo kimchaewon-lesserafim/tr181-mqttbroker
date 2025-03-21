@@ -9,7 +9,7 @@
             parameter Port = 8883;
             parameter SocketDomain = "ipv4";
             parameter Enable = true;
-            parameter '${prefix_}BrokerID' = 1;
+            parameter '${global_vendor_prefix_}BrokerID' = 1;
         }
         instance add (0, "local") {
             parameter Name = "local";
@@ -17,8 +17,8 @@
             parameter Port = 1883;
             parameter SocketDomain = "ipv4";
             parameter Enable = true;
-            parameter '${prefix_}BrokerID' = 1;
-            object '${prefix_}User' {
+            parameter '${global_vendor_prefix_}BrokerID' = 1;
+            object '${global_vendor_prefix_}User' {
                 instance add (0, "default") {
                     parameter Username="$(LOCAL_MQTT_USER)";
                     parameter Password="$(LOCAL_MQTT_PWD)";
