@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.2.1 - 2025-04-18(10:33:58 +0000)
+
 ## Release v0.2.0 - 2025-03-21(14:21:03 +0000)
 
 ### Other

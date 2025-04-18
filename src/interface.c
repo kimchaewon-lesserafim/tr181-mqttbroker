@@ -74,11 +74,11 @@ bool mqttbroker_all_interfaces_up(amxd_object_t* object) {
 
     amxd_object_for_each(instance, it, brokers) {
         amxd_object_t* instance = amxc_container_of(it, amxd_object_t, it);
-        mqtt_broker_t* broker = (mqtt_broker_t*) instance->priv;
         bool enable = amxd_object_get_value(bool, instance, "Enable", NULL);
 
-        when_null(broker, exit);
         if((enable) && (is_listener(object, instance))) {
+            mqtt_broker_t* broker = (mqtt_broker_t*) instance->priv;
+            when_null(broker, exit);
             if(broker->interface.isup == false) {
                 goto exit;
             }
