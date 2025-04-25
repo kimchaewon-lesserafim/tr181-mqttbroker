@@ -1,3 +1,9 @@
+tr181-mqttbroker (0.3.0) unstable; urgency=medium
+
+  * [AppAmor][tr181-mqttbroker] AppAmor profile should be created fortr181-mqttbroker
+
+ -- SAH bot <sahbot@softathome.com>  Fri, 25 Apr 2025 15:31:12 +0000
+
 tr181-mqttbroker (0.2.1) unstable; urgency=medium
 
 
