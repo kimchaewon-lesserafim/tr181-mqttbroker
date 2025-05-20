@@ -1,3 +1,21 @@
+tr181-mqttbroker (0.2.0) unstable; urgency=medium
+
+  * Replace X_PRPL-COM by X_PRPLWARE-COM
+
+ -- SAH bot <sahbot@softathome.com>  Fri, 21 Mar 2025 14:21:04 +0000
+
+tr181-mqttbroker (0.1.2) unstable; urgency=medium
+
+  * [TR181-mqttbroker] Create unit tests for the MQTT Broker Bridge functionality
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 16 Jan 2025 08:48:19 +0000
+
+tr181-mqttbroker (0.1.1) unstable; urgency=medium
+
+  * adapt synt to prpl-foundation
+
+ -- SAH bot <sahbot@softathome.com>  Mon, 13 Jan 2025 16:00:49 +0000
+
 tr181-mqttbroker (0.1.0) unstable; urgency=medium
 
   * [Prpl][SoW2024]MQTT Broker Bridge Functionality
