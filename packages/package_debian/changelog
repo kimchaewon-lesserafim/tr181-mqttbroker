@@ -1,3 +1,9 @@
+tr181-mqttbroker (0.3.2) unstable; urgency=medium
+
+  * MQTT is broken on External builds
+
+ -- SAH bot <sahbot@softathome.com>  Thu, 12 Jun 2025 07:35:20 +0000
+
 tr181-mqttbroker (0.3.1) unstable; urgency=medium
 
   * [Plugin shutdown] Plugins Accessing Already-Stopped Dependencies

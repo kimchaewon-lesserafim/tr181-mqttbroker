@@ -61,6 +61,7 @@
 #include <errno.h>
 #include <debug/sahtrace.h>
 #include <debug/sahtrace_macros.h>
+#include <components.h>
 #include "mosquitto_proc.h"
 #include "mqttbroker.h"
 #include "dm_mqttbroker.h"

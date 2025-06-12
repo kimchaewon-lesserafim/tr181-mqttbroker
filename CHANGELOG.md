@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 
+## Release v0.3.2 - 2025-06-12(07:35:19 +0000)
+
+### Other
+
+- MQTT is broken on External builds
+
 ## Release v0.3.1 - 2025-05-23(15:01:11 +0000)
 
 ### Other
