@@ -525,6 +525,12 @@
             * @Version V1.0
             */
             %persistent %protected bool TlsEngine;
+
+            /**
+            * Define TLS EngineId to handle the certificates
+            * @Version V1.0
+            */
+            %persistent %protected string TlsEngineId;
         }
     }    
 }
