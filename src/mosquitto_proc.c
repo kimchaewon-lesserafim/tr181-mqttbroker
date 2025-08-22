@@ -783,6 +783,34 @@ exit:
     return res;
 }
 
+static char* get_dm_value(const char* fullPath) {
+    amxd_path_t path;
+    amxc_var_t refValues;
+    char* result = NULL;
+
+    amxc_var_init(&refValues);
+    amxd_path_init(&path, fullPath);
+
+    int ret = amxb_get(amxb_be_who_has_ex(amxd_path_get(&path, AMXD_OBJECT_TERMINATE), true), fullPath, 0, &refValues, 3);
+    if(ret == 0) {
+        amxc_var_t* refValue = amxc_var_get_first(&refValues);
+        if(refValue) {
+            amxc_var_t* refParam = amxc_var_get_first(refValue);
+            if(refParam) {
+                amxc_var_t* leaf = amxc_var_get_first(refParam);
+                cstring_t value = amxc_var_constcast(cstring_t, leaf);
+                if(value) {
+                    result = strdup(value);
+                }
+            }
+        }
+    }
+
+    amxc_var_clean(&refValues);
+    amxd_path_clean(&path);
+    return result;
+}
+
 static bool broker_process_writeConfig(amxd_object_t* object) {
     bool ret = false;
     amxd_object_t* mqttbroker = amxd_dm_findf(mqttbroker_get_dm(), "MQTTBroker.");
@@ -841,6 +869,7 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
         char* keyFile = amxd_object_get_value(cstring_t, instance, "KeyFile", NULL);
         char* ciphers = amxd_object_get_value(cstring_t, instance, "Ciphers", NULL);
         bool engine = amxd_object_get_value(bool, instance, "TlsEngine", NULL);
+        char* engineId = amxd_object_get_value(cstring_t, instance, "TlsEngineId", NULL);
         bool requireCert = amxd_object_get_value(bool, instance, "RequireCertificate", NULL);
         char* caFile = amxd_object_get_value(cstring_t, instance, "CAFile", NULL);
         char* caPath = amxd_object_get_value(cstring_t, instance, "CAPath", NULL);
@@ -886,6 +915,14 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
             }
 
             if((!string_empty(certFile)) && (!string_empty(keyFile))) {
+                // Check is it absolute path
+                if(keyFile[0] != '/') {
+                    char* dmValue = get_dm_value(keyFile);
+                    if(dmValue) {
+                        free(keyFile);
+                        keyFile = dmValue;
+                    }
+                }
                 fprintf(fPointer, "certfile %s\n", certFile);
                 fprintf(fPointer, "keyfile %s\n", keyFile);
                 if(!string_empty(ciphers)) {
@@ -894,7 +931,11 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
                 } else {
                     fprintf(fPointer, "ciphers %s\n", CONFIG_DEFAULT_CIPHER_SUITE_LIST);
                 }
-                if(engine) {
+
+                if(!string_empty(engineId)) {
+                    fprintf(fPointer, "tls_engine %s\n", engineId);
+                    fprintf(fPointer, "tls_keyform engine\n");
+                } else if(engine) {
                     const char* tls_engine = getenv("DEFAULT_SSL_ENGINE_ID");
                     if(tls_engine && (tls_engine[0] != '\0')) {
                         fprintf(fPointer, "tls_engine %s\n", tls_engine);
@@ -938,6 +979,7 @@ static bool broker_process_writeConfig(amxd_object_t* object) {
         free(certFile);
         free(keyFile);
         free(ciphers);
+        free(engineId);
         free(caFile);
         free(caPath);
         free(crlFile);
